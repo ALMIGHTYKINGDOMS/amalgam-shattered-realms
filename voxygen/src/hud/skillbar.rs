@@ -25,6 +25,7 @@ use crate::{
 use i18n::Localization;
 
 use client::{self, Client};
+use specs::WorldExt;
 use common::{
     link::Is,
     mounting::Rider,
@@ -622,8 +623,11 @@ impl<'a> Skillbar<'a> {
                 .map(|r| r.mount);
             rider_uid
                 .and_then(|uid| ecs.read_resource::<IdMaps>().uid_entity(uid))
-                .and_then(|mount| ecs.read_storage::<Stats>().get(mount).copied())
-                .map(|st| (st.animal_stamina, st.animal_gallop_exhausted))
+                .and_then(|mount| {
+                    ecs.read_storage::<Stats>()
+                        .get(mount)
+                        .map(|st| (st.animal_stamina, st.animal_gallop_exhausted))
+                })
         } else {
             None
         };

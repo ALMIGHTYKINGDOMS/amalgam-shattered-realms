@@ -520,6 +520,7 @@ where
         let key = FigureKey {
             body,
             item_key: item_key.map(Arc::new),
+            overworld_art: overworld_art.map(Arc::from),
             extra: inventory.map(|inventory| {
                 Arc::new(CharacterCacheKey::from(
                     character_state,
@@ -582,21 +583,6 @@ where
                 let job = move || {
                     // First, load all the base vertex data.
                     let mut meshes = <Skel::Body as BodySpec>::bone_meshes(&key, &manifests, extra);
-                    if let Some(segment) = <Skel::Body as BodySpec>::overworld_segment(&key.body, key.overworld_art.as_deref()) {
-                        let main_bone = meshes
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(i, mesh)| {
-                                mesh.as_ref().map(|(seg, _)| {
-                                    (i, u64::from(seg.sz.x) * u64::from(seg.sz.y) * u64::from(seg.sz.z))
-                                })
-                            })
-                            .max_by_key(|&(_, volume)| volume)
-                            .map(|(i, _)| i)
-                            .unwrap_or(0);
-                        meshes = std::array::from_fn(|_| None);
-                        meshes[main_bone] = Some((segment, Vec3::zero()));
-                    }
 
                     // Then, set up meshing context.
                     let mut greedy = FigureModel::make_greedy();
@@ -793,6 +779,7 @@ where
             body,
             item_key: None,
             extra: None,
+            overworld_art: None,
         };
 
         // TODO: Use raw entries to avoid significant performance overhead.
@@ -850,21 +837,6 @@ where
                 slow_jobs.spawn("FIGURE_MESHING", move || {
                     // First, load all the base vertex data.
                     let mut meshes = <Skel::Body as BodySpec>::bone_meshes(&key, &manifests, extra);
-                    if let Some(segment) = <Skel::Body as BodySpec>::overworld_segment(&key.body, key.overworld_art.as_deref()) {
-                        let main_bone = meshes
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(i, mesh)| {
-                                mesh.as_ref().map(|(seg, _)| {
-                                    (i, u64::from(seg.sz.x) * u64::from(seg.sz.y) * u64::from(seg.sz.z))
-                                })
-                            })
-                            .max_by_key(|&(_, volume)| volume)
-                            .map(|(i, _)| i)
-                            .unwrap_or(0);
-                        meshes = std::array::from_fn(|_| None);
-                        meshes[main_bone] = Some((segment, Vec3::zero()));
-                    }
 
                     // Then, set up meshing context.
                     let mut greedy = FigureModel::make_greedy();
@@ -1060,6 +1032,7 @@ where
             body,
             item_key: None,
             extra: None,
+            overworld_art: None,
         };
         self.models.get(&key).and_then(|((model, _), _)| {
             let TerrainModelEntryFuture::Done(model) = model else {
@@ -1078,6 +1051,7 @@ where
             body,
             item_key: None,
             extra: None,
+            overworld_art: None,
         };
         self.models.get(&key).and_then(|((model, _), _)| {
             let TerrainModelEntryFuture::Done(model) = model else {
@@ -1101,6 +1075,7 @@ where
             body,
             item_key: None,
             extra: None,
+            overworld_art: None,
         };
         if let Some(model) = self.models.get_mut(&key).and_then(|((model, _), _)| {
             if let TerrainModelEntryFuture::Done(model) = model {

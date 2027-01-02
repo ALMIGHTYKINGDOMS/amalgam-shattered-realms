@@ -1,7 +1,6 @@
 #![expect(non_local_definitions)] // because of WidgetCommon derive
 mod animation;
 mod bag;
-mod inventory_tabs;
 mod boss_feedback;
 mod buffs;
 mod change_notification;
@@ -3003,10 +3002,6 @@ impl Hud {
                             hardcore: hardcore.contains(entity),
                             stance,
                             marked: is_marked,
-                            talking: self
-                                .voice_speakers
-                                .get(uid)
-                                .is_some_and(|(_, until, _)| *until > now),
                         });
                         // Only render bubble if nearby or if its me and setting is on
                         let bubble = if (dist_sqr < SPEECH_BUBBLE_RANGE.powi(2) && !is_me)
@@ -3954,15 +3949,6 @@ impl Hud {
                                 .map(|(pos, _sprite)| pos),
                         });
                     },
-                    crafting::Event::ResearchEra => {
-                        events.push(Event::ResearchEra {
-                            craft_sprite: self
-                                .show
-                                .crafting_fields
-                                .craft_sprite
-                                .map(|(pos, _sprite)| pos),
-                        });
-                    },
                     crafting::Event::Close => {
                         self.show.stats = false;
                         self.show.crafting(false);
@@ -4151,91 +4137,6 @@ impl Hud {
                     },
                     bag::BagEvent::SwapEquippedWeapons => {
                         self.events.push(Event::SwapEquippedWeapons)
-                    },
-                    bag::BagEvent::HubAction(action) => {
-                        use inventory_tabs::HubAction;
-                        match action {
-                            HubAction::OpenCrafting => {
-                                global_state.profile.tutorial.event_open_crafting();
-                                self.show.open_crafting_tab(CraftingTab::All, None);
-                            },
-                            HubAction::OpenRepair => {
-                                self.show.open_crafting_tab(CraftingTab::All, None);
-                                self.show.crafting_fields.initialize_repair = true;
-                            },
-                            HubAction::OpenDismantle => {
-                                self.show.open_crafting_tab(CraftingTab::Dismantle, None);
-                            },
-                            HubAction::OpenSeamcraft => {
-                                self.show.open_crafting_tab(CraftingTab::Seamcraft, None);
-                            },
-                            HubAction::OpenSkills => {
-                                self.show.toggle_class_tree();
-                            },
-                            HubAction::OpenDiary => {
-                                global_state.profile.tutorial.event_open_diary();
-                                self.show.toggle_diary();
-                            },
-                            HubAction::OpenKingdoms => {
-                                self.show.open_kingdom_panel();
-                                self.events.push(Event::KingdomAction(
-                                    common::kingdom::KingdomAction::Request,
-                                ));
-                            },
-                            HubAction::OpenMap => {
-                                global_state.profile.tutorial.event_open_map();
-                                self.show.toggle_map();
-                            },
-                            HubAction::OpenMods => {
-                                self.show.toggle_mods();
-                                if self.show.mods {
-                                    self.refresh_mods(&global_state.settings.mods);
-                                }
-                            },
-                            HubAction::OpenSettings => {
-                                self.show.toggle_settings(global_state);
-                            },
-                            HubAction::OpenKeybinds => {
-                                self.show.toggle_settings(global_state);
-                                self.show.settings_tab = SettingsTab::Keybinds;
-                            },
-                        }
-                    },
-                    bag::BagEvent::QuickAction(action) => {
-                        use inventory_tabs::QuickAction;
-                        match action {
-                            QuickAction::Craft => {
-                                global_state.profile.tutorial.event_open_crafting();
-                                self.show.open_crafting_tab(CraftingTab::All, None);
-                            },
-                            QuickAction::Repair => {
-                                self.show.open_crafting_tab(CraftingTab::All, None);
-                                self.show.crafting_fields.initialize_repair = true;
-                            },
-                            QuickAction::EquipGear => {
-                                // Switch to the gear tab.
-                            },
-                            QuickAction::Drop => {
-                                // Drop the first item in the bag.
-                                let first_slot = client
-                                    .inventories()
-                                    .get(info.viewpoint_entity)
-                                    .and_then(|inv| {
-                                        inv.slots_with_id().find_map(|(id, slot)| {
-                                            slot.as_ref().map(|_| id)
-                                        })
-                                    });
-                                if let Some(slot) = first_slot {
-                                    self.events.push(Event::DropSlot(
-                                        comp::slot::Slot::Inventory(slot),
-                                    ));
-                                }
-                            },
-                            QuickAction::OpenMap => {
-                                global_state.profile.tutorial.event_open_map();
-                                self.show.toggle_map();
-                            },
-                        }
                     },
                 }
             }
@@ -6156,17 +6057,6 @@ impl Hud {
                         self.show.toggle_class_tree();
                         true
                     },
-                    GameInput::ToggleLookMode if state => {
-                        let mode = match global_state.settings.graphics.look_mode {
-                            crate::settings::LookMode::Classic => crate::settings::LookMode::Realistic,
-                            crate::settings::LookMode::Realistic => crate::settings::LookMode::Classic,
-                        };
-                        self.events
-                            .push(Event::SettingsChange(SettingsChange::Graphics(
-                                Graphics::ChangeLookMode(mode),
-                            )));
-                        true
-                    },
                     GameInput::ClassTreeUp
                         if state
                             && (self.show.class_choice
@@ -6245,31 +6135,6 @@ impl Hud {
                         self.show.toggle_diary();
                         true
                     },
-                    GameInput::Mods if state => {
-                        self.show.toggle_mods();
-                        if self.show.mods {
-                            // Reload mods and fire the UI build hooks.
-                            self.refresh_mods(&global_state.settings.mods);
-                        }
-                        true
-                    },
-                    GameInput::SwitchChannel if state => {
-                        self.comm_channel = self.comm_channel.next();
-                        true
-                    },
-                    GameInput::EmoteWheel if state => {
-                        self.show.emote_wheel = !self.show.emote_wheel;
-                        self.show.want_grab = !self.show.any_window_requires_cursor();
-                        true
-                    },
-                    GameInput::PushToTalk => {
-                        self.local_talking = state;
-                        self.events.push(Event::VoiceState {
-                            channel: self.comm_channel,
-                            talking: state,
-                        });
-                        true
-                    },
                     input @ (GameInput::Slot1
                     | GameInput::Slot2
                     | GameInput::Slot3
@@ -6282,39 +6147,6 @@ impl Hud {
                             self.events.push(Event::Emote(Emote::from_index(index)));
                             self.show.emote_wheel = false;
                             self.show.want_grab = !self.show.any_window_requires_cursor();
-                        }
-                        true
-                    },
-                    GameInput::QuickStack if state => {
-                        let pos = self
-                            .storage_view
-                            .as_ref()
-                            .map(|view| view.info.pos)
-                            .or_else(|| self.storage_look.as_ref().map(|info| info.pos));
-                        if let Some(pos) = pos {
-                            self.events.push(Event::StorageAction {
-                                pos,
-                                action: common::player_storage::StorageAction::QuickStack,
-                            });
-                        }
-                        true
-                    },
-                    GameInput::QuickSort if state => {
-                        let storage_pos = self
-                            .storage_view
-                            .as_ref()
-                            .map(|view| view.info.pos)
-                            .or_else(|| self.storage_look.as_ref().map(|info| info.pos));
-                        if let Some(pos) = storage_pos {
-                            self.events.push(Event::StorageAction {
-                                pos,
-                                action: common::player_storage::StorageAction::QuickSortStorage,
-                            });
-                        } else {
-                            self.events.push(Event::StorageAction {
-                                pos: Vec3::zero(),
-                                action: common::player_storage::StorageAction::QuickSortBag,
-                            });
                         }
                         true
                     },

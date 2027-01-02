@@ -139,15 +139,37 @@ impl DeviceBudget {
     /// One log line for the run log.
     pub fn summary(&self) -> String {
         format!(
-            "device class {}: frame target {:.1} ms, hard budget {:.1} ms, memory budget {} MiB, worker threads {} ({} cores)",
+            "device class {}: frame target {:.1} ms, hard budget {:.1} ms, memory cap {} MiB (phone total target <= {} MiB), worker threads {} ({} cores)",
             self.class.name(),
             self.frame_ms,
             self.hard_frame_ms,
             self.memory_mb,
+            PHONE_TOTAL_MEMORY_TARGET_MB,
             self.worker_threads,
             self.cores
         )
     }
+}
+
+/// Total phone memory target in MiB (RAM + system + game must fit here).
+pub const PHONE_TOTAL_MEMORY_TARGET_MB: u32 = 2048;
+/// Engine budget cap for the 4 GB phone class at 720p, in MiB.
+pub const LOW_PHONE_ENGINE_CAP_MB: u32 = 512;
+
+/// Estimated engine memory in MiB for a device class at start-up: chunk
+/// cache + mesh queue (one mesh estimate per slot) + texture atlas RGBA.
+pub fn engine_memory_estimate_mb(class: DeviceClass) -> u32 {
+    use super::memory_profile::{MemoryBudgets, MemorySetting};
+    let setting = match class {
+        DeviceClass::Pc => MemorySetting::High,
+        DeviceClass::HighPhone => MemorySetting::Medium,
+        DeviceClass::LowPhone4Gb720p => MemorySetting::Low,
+    };
+    let budgets = MemoryBudgets::for_setting(setting);
+    let chunk_mb = (budgets.chunk_cache_bytes / (1024 * 1024)) as u32;
+    let mesh_queue_mb = budgets.mesh_queue_len as u32 * 64 * 1024 / (1024 * 1024);
+    let atlas_mb = budgets.texture_atlas_size * budgets.texture_atlas_size * 4 / (1024 * 1024);
+    chunk_mb + mesh_queue_mb + atlas_mb
 }
 
 /// Worker thread count from the core count: keep one core free for the main
@@ -219,7 +241,37 @@ mod tests {
         assert!(low.worker_threads <= high.worker_threads);
         assert!(high.worker_threads <= pc.worker_threads);
         assert!(low.summary().contains("low_phone_4gb_720p"));
-        assert!(low.summary().contains("512 MiB"));
+        assert!(low.summary().contains("memory cap 512 MiB"));
+        assert!(low.summary().contains("phone total target <= 2048 MiB"));
+    }
+
+    #[test]
+    fn phone_memory_budgets_hold() {
+        // The 4 GB phone at 720p gets a 512 MiB engine cap.
+        assert_eq!(LOW_PHONE_ENGINE_CAP_MB, 512);
+        assert_eq!(budget_for(DeviceClass::LowPhone4Gb720p, 8).memory_mb, 512);
+        // The target for total phone memory is 2 GB or less.
+        assert_eq!(PHONE_TOTAL_MEMORY_TARGET_MB, 2048);
+        assert!(budget_for(DeviceClass::HighPhone, 8).memory_mb <= PHONE_TOTAL_MEMORY_TARGET_MB);
+        assert!(budget_for(DeviceClass::LowPhone4Gb720p, 8).memory_mb <= LOW_PHONE_ENGINE_CAP_MB);
+        // The engine estimates (chunk cache + mesh queue + atlas) stay inside
+        // the cap, with room left for assets and the OS on the phone.
+        let low_est = engine_memory_estimate_mb(DeviceClass::LowPhone4Gb720p);
+        let high_est = engine_memory_estimate_mb(DeviceClass::HighPhone);
+        let pc_est = engine_memory_estimate_mb(DeviceClass::Pc);
+        assert!(low_est <= LOW_PHONE_ENGINE_CAP_MB, "low phone estimate {low_est} MiB");
+        assert!(high_est <= budget_for(DeviceClass::HighPhone, 8).memory_mb);
+        assert!(pc_est <= budget_for(DeviceClass::Pc, 8).memory_mb);
+        // Low phone estimate must leave at least half of the phone target for
+        // the rest of the game and the OS.
+        assert!((low_est as u32) * 2 <= PHONE_TOTAL_MEMORY_TARGET_MB);
+        assert!(low_est <= high_est && high_est <= pc_est);
+        // Same numbers in every class summary line.
+        for class in [DeviceClass::Pc, DeviceClass::HighPhone, DeviceClass::LowPhone4Gb720p] {
+            let budget = budget_for(class, 4);
+            assert!(budget.summary().contains(&format!("memory cap {} MiB", budget.memory_mb)));
+            assert!(budget.summary().contains("2048 MiB"));
+        }
     }
 
     #[test]

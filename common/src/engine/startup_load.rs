@@ -239,16 +239,130 @@ pub fn startup_asset_root() -> Option<PathBuf> {
     None
 }
 
+/// Read and parse the registry RON files on several threads. This is the
+/// real registry loader for start-up: every file is read once and parsed as
+/// RON, not warmed up for another path. Returns the stage load and how many
+/// files parsed cleanly.
+pub fn parse_ron_files_parallel(
+    files: &[PathBuf],
+    workers: usize,
+) -> io::Result<(StageLoad, usize)> {
+    let start = Instant::now();
+    let workers = workers.clamp(1, 8).min(files.len().max(1));
+    if workers <= 1 || files.len() < 2 {
+        let mut bytes = 0u64;
+        let mut parsed = 0usize;
+        for file in files {
+            let data = fs::read(file)?;
+            bytes += data.len() as u64;
+            if let Ok(text) = std::str::from_utf8(&data) {
+                if ron::from_str::<ron::Value>(text).is_ok() {
+                    parsed += 1;
+                }
+            }
+        }
+        return Ok((
+            StageLoad {
+                files: files.len(),
+                bytes,
+                ms: start.elapsed().as_secs_f64() * 1000.0,
+            },
+            parsed,
+        ));
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let parsed = std::sync::atomic::AtomicUsize::new(0);
+    let total_bytes = std::sync::atomic::AtomicU64::new(0);
+    let error = std::sync::Mutex::new(None::<io::Error>);
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| loop {
+                let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if index >= files.len() {
+                    break;
+                }
+                match fs::read(&files[index]) {
+                    Ok(data) => {
+                        total_bytes.fetch_add(
+                            data.len() as u64,
+                            std::sync::atomic::Ordering::Relaxed,
+                        );
+                        if let Ok(text) = std::str::from_utf8(&data) {
+                            if ron::from_str::<ron::Value>(text).is_ok() {
+                                parsed.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            }
+                        }
+                    },
+                    Err(err) => {
+                        if let Ok(mut guard) = error.lock() {
+                            *guard = Some(err);
+                        }
+                        break;
+                    },
+                }
+            });
+        }
+    });
+    if let Some(err) = error.into_inner().unwrap_or(None) {
+        return Err(err);
+    }
+    Ok((
+        StageLoad {
+            files: files.len(),
+            bytes: total_bytes.load(std::sync::atomic::Ordering::Relaxed),
+            ms: start.elapsed().as_secs_f64() * 1000.0,
+        },
+        parsed.load(std::sync::atomic::Ordering::Relaxed),
+    ))
+}
+
+/// Start-up registry load: registry RON files read and parsed on several
+/// threads, and locale files for the chosen language only. Returns
+/// `(registry, locale, parsed_files)`, or `None` when the assets folder is not
+/// found.
+pub fn load_registry_for_startup(
+    language: &str,
+    workers: usize,
+) -> Option<(StageLoad, StageLoad, usize)> {
+    let root = startup_asset_root()?;
+    let groups = StartupGroups::collect(&root, language);
+    let (registry, parsed) = parse_ron_files_parallel(&groups.registry, workers).ok()?;
+    let locale = load_sequential(&groups.locale).ok()?;
+    Some((registry, locale, parsed))
+}
+
 /// Start-up preload used by the game start-up path: read the registry files on
 /// several threads and the locale files for the chosen language only.
-/// Returns `None` when the assets folder is not found (the game then loads
-/// through its normal asset path as before).
+/// Returns `None` when the assets folder is not found.
 pub fn preload_for_startup(language: &str, workers: usize) -> Option<(StageLoad, StageLoad)> {
     let root = startup_asset_root()?;
     let groups = StartupGroups::collect(&root, language);
     let registry = load_parallel(&groups.registry, workers).ok()?;
     let locale = load_sequential(&groups.locale).ok()?;
     Some((registry, locale))
+}
+
+/// After: registry files are read and parsed as RON on several threads while
+/// the chosen-language locale files, textures and sound files are read at the
+/// same time. Returns the four stage loads, the number of parsed registry
+/// files, and the wall time of the whole concurrent group.
+pub fn measure_after_parsed(
+    groups: &StartupGroups,
+    workers: usize,
+) -> io::Result<([StageLoad; 4], usize, f64)> {
+    let start = Instant::now();
+    let (registry, parsed) = std::thread::scope(|scope| {
+        let locale = scope.spawn(|| load_sequential(&groups.locale));
+        let textures = scope.spawn(|| load_sequential(&groups.textures));
+        let sound = scope.spawn(|| load_sequential(&groups.sound));
+        let result = parse_ron_files_parallel(&groups.registry, workers);
+        let locale = locale.join().map_err(|_| io::Error::other("locale worker panicked"))??;
+        let textures = textures.join().map_err(|_| io::Error::other("texture worker panicked"))??;
+        let sound = sound.join().map_err(|_| io::Error::other("sound worker panicked"))??;
+        let (registry, parsed) = result?;
+        Ok::<_, io::Error>(([registry, locale, textures, sound], parsed))
+    })?;
+    Ok((registry, parsed, start.elapsed().as_secs_f64() * 1000.0))
 }
 
 /// Timed load of a save file through the rotating-save reader.
@@ -322,7 +436,12 @@ pub fn run_headless_startup(
 
     breakdown.begin("assets and registry (after)");
     log.step_started("assets and registry (after)");
-    let after = measure_after(&groups, workers)?;
+    let (after, parsed, after_wall_ms) = measure_after_parsed(&groups, workers)?;
+    log.line(format!(
+        "registry parsed: {parsed} of {} RON files",
+        after[0].files
+    ));
+    log.line(format!("after concurrent wall: {after_wall_ms:.2} ms"));
     breakdown.end("assets and registry (after)");
     log.step_finished(
         "assets and registry (after)",

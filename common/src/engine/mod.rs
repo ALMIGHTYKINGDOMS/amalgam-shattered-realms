@@ -14,6 +14,7 @@ pub mod frame_stats;
 pub mod hit;
 pub mod i18n;
 pub mod input;
+pub mod input_devices;
 pub mod lazy_assets;
 pub mod lighting;
 pub mod memory;

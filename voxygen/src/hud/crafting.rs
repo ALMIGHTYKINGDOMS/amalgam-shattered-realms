@@ -597,6 +597,7 @@ impl Widget for Crafting<'_> {
             ),
             inputs: Vec::new(),
             craft_sprite: Some(craft_sprite),
+            era: common::tech_era::EraId::Stone,
         };
 
         let weapon_recipe = make_pseudo_recipe(SpriteKind::CraftingBench);

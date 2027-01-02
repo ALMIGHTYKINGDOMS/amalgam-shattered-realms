@@ -212,9 +212,12 @@ impl Renderer {
         // Note that since we only have to enable this once globally, there is no point
         // in doing this on rerender.
         // Self::enable_seamless_cube_maps(&mut device);
-        let backends = std::env::var("WGPU_BACKEND")
-            .ok()
-            .and_then(|backend| match backend.to_lowercase().as_str() {
+        // Backend selection goes through the engine platform plan:
+        // Vulkan on Windows/Linux, Metal on macOS/iOS, Vulkan then OpenGL ES
+        // on Android (see common::engine::render_backend). WGPU_BACKEND still
+        // overrides the choice for manual testing.
+        let env_backends = std::env::var("WGPU_BACKEND").ok().and_then(|backend| {
+            match backend.to_lowercase().as_str() {
                 "vulkan" | "vk" => Some(wgpu::Backends::VULKAN),
                 "metal" => Some(wgpu::Backends::METAL),
                 "dx12" => Some(wgpu::Backends::DX12),
@@ -223,8 +226,36 @@ impl Renderer {
                 "secondary" => Some(wgpu::Backends::SECONDARY),
                 "all" => Some(wgpu::Backends::all()),
                 _ => None,
-            })
-            .unwrap_or(wgpu::Backends::PRIMARY | wgpu::Backends::SECONDARY);
+            }
+        });
+        let backends = match env_backends {
+            Some(backends) => backends,
+            None => {
+                let plan = common::engine::render_backend::current_plan();
+                let wgpu_bits = |api: common::engine::render_backend::GraphicsApi| {
+                    match api {
+                        common::engine::render_backend::GraphicsApi::Vulkan => {
+                            wgpu::Backends::VULKAN
+                        },
+                        common::engine::render_backend::GraphicsApi::Metal => wgpu::Backends::METAL,
+                        common::engine::render_backend::GraphicsApi::OpenGlEs => wgpu::Backends::GL,
+                    }
+                };
+                let mut selected = wgpu::Backends::empty();
+                for api in plan {
+                    if common::engine::render_backend::compiled_in(*api, std::env::consts::OS) {
+                        selected |= wgpu_bits(*api);
+                    }
+                }
+                if selected.is_empty() {
+                    let error = common::engine::render_backend::select(plan, |_| false)
+                        .expect_err("empty plan has no usable backend");
+                    error!("{error}");
+                    return Err(RenderError::CouldNotFindAdapter);
+                }
+                selected
+            },
+        };
 
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends,

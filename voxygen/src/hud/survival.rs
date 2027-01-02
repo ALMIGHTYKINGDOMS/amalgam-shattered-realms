@@ -11,7 +11,7 @@ use conrod_core::{
 use i18n::Localization;
 
 widget_ids! {
-    struct HoverIds {
+    pub struct HoverIds {
         bg,
         border,
         title,
@@ -169,7 +169,7 @@ impl Widget for SurvivalHover<'_> {
 }
 
 widget_ids! {
-    struct CookingIds {
+    pub struct CookingIds {
         bg,
         border,
         title,

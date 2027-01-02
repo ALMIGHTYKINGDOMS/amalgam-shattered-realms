@@ -2254,18 +2254,6 @@ impl FigureMgr {
                         &mut state_animation_rate,
                         skeleton_attr,
                     ),
-                    CharacterState::Emote(data) => {
-                        let elapsed = data.timer.as_secs_f32();
-                        let progress = (elapsed / data.max_time.as_secs_f32().max(0.01))
-                            .clamp(0.0, 1.0);
-                        anim::character::EmoteAnimation::update_skeleton(
-                            &target_base,
-                            (data.emote, progress),
-                            state.state_time,
-                            &mut state_animation_rate,
-                            skeleton_attr,
-                        )
-                    },
                     CharacterState::Music(s) => anim::character::MusicAnimation::update_skeleton(
                         &target_base,
                         (

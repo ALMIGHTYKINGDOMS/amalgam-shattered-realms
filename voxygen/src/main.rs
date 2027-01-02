@@ -227,17 +227,23 @@ fn main() {
     let profile = Profile::load(&config_dir);
     startup.end("profile");
 
-    // Parallel asset preload (registry files) and chosen-locale file preload,
-    // through the engine loaders used by the headless stage test.
-    startup.begin("i18n files (parallel preload)");
-    if let Some((registry, locale)) = common::engine::startup_load::preload_for_startup(
-        &settings.language.selected_language,
-        device_budget.worker_threads,
-    ) {
-        run_log.line(registry.summary("registry files (startup preload)"));
+    // Asset registry load through the engine parallel loader (file read + RON
+    // parse) and chosen-language locale file load.
+    startup.begin("asset registry (parallel loader)");
+    if let Some((registry, locale, parsed)) =
+        common::engine::startup_load::load_registry_for_startup(
+            &settings.language.selected_language,
+            device_budget.worker_threads,
+        )
+    {
+        run_log.line(registry.summary("registry files (parallel loader)"));
+        run_log.line(format!(
+            "registry parsed: {parsed} of {} RON files",
+            registry.files
+        ));
         run_log.line(locale.summary("locale files (chosen language)"));
     }
-    startup.end("i18n files (parallel preload)");
+    startup.end("asset registry (parallel loader)");
     startup.begin("i18n");
     let mut i18n =
         LocalizationHandle::load(&settings.language.selected_language).unwrap_or_else(|error| {

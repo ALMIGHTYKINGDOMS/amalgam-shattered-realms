@@ -14,7 +14,7 @@ use conrod_core::{
 use i18n::Localization;
 
 widget_ids! {
-    struct Ids {
+    pub struct Ids {
         bg,
         border,
         title,
@@ -271,7 +271,7 @@ impl Widget for FishingSmithingHud<'_> {
 
         lines.retain(|(text, _)| !text.is_empty());
         let line_count = lines.len().max(1);
-        let height = 48.0 + line_count as f32 * 20.0;
+        let height = 48.0 + line_count as f64 * 20.0;
         Rectangle::fill_with(
             [420.0, height],
             conrod_core::Color::Rgba(0.07, 0.06, 0.09, 0.92),

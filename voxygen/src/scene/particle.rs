@@ -172,6 +172,7 @@ impl ParticleMgr {
         let mut rng = rand::rng();
 
         match outcome {
+            Outcome::PortalHum { .. } => {},
             Outcome::Lightning { pos } => {
                 self.add_particles(scene_data.particles_chance, 800, || {
                     Particle::new_directed(
@@ -1308,6 +1309,7 @@ impl ParticleMgr {
                             end_pos,
                             Vec2::zero(),
                         ),
+                        crack_pos: None,
                     }
                 },
             );
@@ -4807,6 +4809,7 @@ impl ParticleMgr {
                                     tube_pos + radial * flame_reach,
                                     Vec2::zero(),
                                 ),
+                                crack_pos: None,
                             }
                         },
                     );
