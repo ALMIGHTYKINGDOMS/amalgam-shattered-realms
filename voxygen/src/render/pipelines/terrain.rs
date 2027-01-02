@@ -251,7 +251,6 @@ impl TerrainPipeline {
                     &global_layout.shadow_textures,
                     global_layout.terrain_atlas_layout.layout(),
                     &layout.locals,
-                    &global_layout.pbr_terrain_layout,
                 ],
             });
 

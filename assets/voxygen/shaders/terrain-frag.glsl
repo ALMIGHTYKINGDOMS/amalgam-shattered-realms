@@ -35,17 +35,17 @@ uniform utexture2D t_kind;
 layout(set = 2, binding = 3)
 uniform sampler s_kind;
 
-layout(set = 4, binding = 0)
+layout(set = 2, binding = 4)
 uniform texture2D t_pbr_albedo;
-layout(set = 4, binding = 1)
+layout(set = 2, binding = 5)
 uniform sampler s_pbr_albedo;
-layout(set = 4, binding = 2)
+layout(set = 2, binding = 6)
 uniform texture2D t_pbr_normal;
-layout(set = 4, binding = 3)
+layout(set = 2, binding = 7)
 uniform sampler s_pbr_normal;
-layout(set = 4, binding = 4)
+layout(set = 2, binding = 8)
 uniform texture2D t_pbr_roughness;
-layout(set = 4, binding = 5)
+layout(set = 2, binding = 9)
 uniform sampler s_pbr_roughness;
 
 layout (std140, set = 3, binding = 0)

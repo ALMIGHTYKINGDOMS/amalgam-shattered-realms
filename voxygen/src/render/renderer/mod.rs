@@ -154,8 +154,7 @@ pub struct Renderer {
     locals: Locals,
     views: Views,
     noise_tex: Texture,
-    _pbr_textures: [Texture; 3],
-    pbr_bind_group: wgpu::BindGroup,
+    pbr_textures: [Texture; 3],
 
     quad_index_buffer_u16: Buffer<u16>,
     quad_index_buffer_u32: Buffer<u32>,
@@ -278,13 +277,14 @@ impl Renderer {
         };
 
         let info = adapter.get_info();
+        let adapter_limits = adapter.limits();
         crate::startup_log::step(&format!(
-            "gpu: selected {} ({:?}, {:?})",
-            info.name, info.backend, info.device_type
+            "gpu: selected {} ({:?}, {:?}), max_bind_groups={}",
+            info.name, info.backend, info.device_type, adapter_limits.max_bind_groups
         ));
         crate::startup_log::set_gpu(format!(
-            "{} ({:?}, {:?})",
-            info.name, info.backend, info.device_type
+            "{} ({:?}, {:?}), max_bind_groups={}",
+            info.name, info.backend, info.device_type, adapter_limits.max_bind_groups
         ));
         let supported_limits = adapter.limits();
         info!(
@@ -586,8 +586,6 @@ impl Renderer {
                 Some(AddressMode::ClampToEdge),
             )?,
         ];
-        let pbr_bind_group = layouts.global.bind_pbr_terrain(&device, &pbr_textures);
-
         let clouds_locals =
             Self::create_consts_inner(&device, &queue, &[clouds::Locals::default()]);
         let postprocess_locals =
@@ -665,8 +663,7 @@ impl Renderer {
             sampler,
             depth_sampler,
             noise_tex,
-            _pbr_textures: pbr_textures,
-            pbr_bind_group,
+            pbr_textures,
 
             quad_index_buffer_u16,
             quad_index_buffer_u32,

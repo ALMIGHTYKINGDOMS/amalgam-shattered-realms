@@ -99,6 +99,61 @@ pub fn run(logs_dir: &Path, config_dir: &Path) -> i32 {
         None => fail(&mut out, "assets", "asset root not found".to_string()),
     }
 
+    // Shader and layout guard: no bind group 4 or higher (max_bind_groups = 4
+    // GPUs fail at shader module creation).
+    if let Some(root) = &asset_root {
+        fn scan_shaders(dir: &Path, re: &regex::Regex, count: &mut usize, bad: &mut Vec<String>) {
+            let Ok(entries) = fs::read_dir(dir) else {
+                return;
+            };
+            for entry in entries.filter_map(Result::ok) {
+                let path = entry.path();
+                if path.is_dir() {
+                    scan_shaders(&path, re, count, bad);
+                } else if path.extension().is_some_and(|e| e == "glsl") {
+                    *count += 1;
+                    let text = fs::read_to_string(&path).unwrap_or_default();
+                    for (i, line) in text.lines().enumerate() {
+                        for cap in re.captures_iter(line) {
+                            let n: u32 = cap[1].parse().unwrap_or(0);
+                            if n >= 4 {
+                                bad.push(format!(
+                                    "{}:{}: set = {n}",
+                                    path.display(),
+                                    i + 1
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let shader_dir = root.join("assets/voxygen/shaders");
+        let re = regex::Regex::new(r"set\s*=\s*(\d+)").expect("shader set regex");
+        let mut count = 0usize;
+        let mut bad = Vec::new();
+        scan_shaders(&shader_dir, &re, &mut count, &mut bad);
+        if count == 0 {
+            fail(
+                &mut out,
+                "shader bind groups",
+                format!("no shaders found in {}", shader_dir.display()),
+            );
+        } else if bad.is_empty() {
+            pass(
+                &mut out,
+                "shader bind groups",
+                format!("{count} shader files, all sets <= 3"),
+            );
+        } else {
+            fail(
+                &mut out,
+                "shader bind groups",
+                format!("bind group 4 or higher: {}", bad.join("; ")),
+            );
+        }
+    }
+
     // Every locale bundle loads exactly as the client loads it.
     let mut i18n_ok = true;
     let mut i18n_detail = String::new();
@@ -140,7 +195,7 @@ pub fn run(logs_dir: &Path, config_dir: &Path) -> i32 {
         fail(&mut out, "i18n", i18n_detail);
     }
 
-    // Graphics adapters (no window, no surface).
+    // Graphics adapters (no window, no surface). Report max bind groups.
     let adapters = std::panic::catch_unwind(|| {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::from_env_or_default());
         instance
@@ -148,14 +203,35 @@ pub fn run(logs_dir: &Path, config_dir: &Path) -> i32 {
             .into_iter()
             .map(|a| {
                 let info = a.get_info();
-                format!("{} ({:?}, {:?})", info.name, info.backend, info.device_type)
+                let max_bind_groups = a.limits().max_bind_groups;
+                (
+                    format!(
+                        "{} ({:?}, {:?}) max_bind_groups={}",
+                        info.name, info.backend, info.device_type, max_bind_groups
+                    ),
+                    max_bind_groups,
+                )
             })
             .collect::<Vec<_>>()
     });
     match adapters {
         Ok(list) if !list.is_empty() => {
-            crate::startup_log::set_gpu(list[0].clone());
-            pass(&mut out, "gpu adapter", list.join("; "));
+            let lowest = list.iter().map(|(_, n)| *n).min().unwrap_or(0);
+            crate::startup_log::set_gpu(list[0].0.clone());
+            let detail = list
+                .iter()
+                .map(|(s, _)| s.clone())
+                .collect::<Vec<_>>()
+                .join("; ");
+            if lowest >= 4 {
+                pass(&mut out, "gpu adapter", detail);
+            } else {
+                fail(
+                    &mut out,
+                    "gpu adapter",
+                    format!("max_bind_groups {lowest} is below 4: {detail}"),
+                );
+            }
         },
         Ok(_) => fail(&mut out, "gpu adapter", "no adapters found".to_string()),
         Err(_) => fail(&mut out, "gpu adapter", "adapter list panicked".to_string()),

@@ -35,26 +35,14 @@ pub fn set_panic_hook(log_filename: String, logs_dir: PathBuf) {
                 format!(
                     "> What should I do?\n\
                     \n\
-                    We need your help to fix this! Report this problem through the issue \
-                    tracker or support channel where you obtained this build, and include \
-                    the log file referenced below.\n\
-                    \n\
-                    If the same crash reproduces in unmodified upstream {} builds, \
-                    upstream's issue tracker is:\n\
-                    \n\
-                    https://gitlab.com/veloren/veloren/-/issues/new\n\
+                    Report this crash to CommanderDavid for the Amalgam project, through \
+                    the Amalgam support channel or issue tracker.\n\
                     \n\
                     > What should I include?\n\
                     \n\
-                    The error information below will be useful in finding and fixing \
-                    the problem. Please include as much information about your setup \
-                    and the events that led up to the panic as possible.
-                    \n\
-                    The client has logged information about the problem (including this \
-                    message) to the file {}. Please include the contents of this \
-                    file in your bug report.
-                    \n\n",
-                    common::brand::UPSTREAM_NAME,
+                    Include the version ({}), the crash log file path shown below, and \
+                    the steps that led to the crash. The main log file is at {}.\n\n",
+                    *common::util::DISPLAY_VERSION,
                     logs_dir.join(&log_filename).display()
                 )
                 .as_str(),

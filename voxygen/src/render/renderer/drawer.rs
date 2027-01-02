@@ -152,7 +152,6 @@ struct RendererBorrow<'frame> {
     locals: &'frame super::locals::Locals,
     views: &'frame super::Views,
     pipeline_modes: &'frame super::PipelineModes,
-    pbr_bind_group: &'frame wgpu::BindGroup,
     quad_index_buffer_u16: &'frame Buffer<u16>,
     quad_index_buffer_u32: &'frame Buffer<u32>,
     ui_premultiply_uploads: &'frame mut ui::BatchedUploads,
@@ -206,7 +205,6 @@ impl<'frame> Drawer<'frame> {
             locals: &renderer.locals,
             views: &renderer.views,
             pipeline_modes: &renderer.pipeline_modes,
-            pbr_bind_group: &renderer.pbr_bind_group,
             quad_index_buffer_u16: &renderer.quad_index_buffer_u16,
             quad_index_buffer_u32: &renderer.quad_index_buffer_u32,
             ui_premultiply_uploads: &mut renderer.ui_premultiply_uploads,
@@ -1071,7 +1069,6 @@ impl<'pass> FirstPassDrawer<'pass> {
         let mut render_pass = self.render_pass.scope("terrain");
 
         render_pass.set_pipeline(&self.pipelines.terrain.pipeline);
-        render_pass.set_bind_group(4, self.borrow.pbr_bind_group, &[]);
         set_quad_index_buffer::<terrain::Vertex>(&mut render_pass, self.borrow);
 
         TerrainDrawer {

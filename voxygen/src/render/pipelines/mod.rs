@@ -309,9 +309,45 @@ pub struct ShadowTexturesBindGroup {
 pub struct GlobalsLayouts {
     pub globals: wgpu::BindGroupLayout,
     pub figure_sprite_atlas_layout: VoxelAtlasLayout<FigureSpriteAtlasData>,
-    pub terrain_atlas_layout: VoxelAtlasLayout<TerrainAtlasData>,
-    pub pbr_terrain_layout: wgpu::BindGroupLayout,
+    pub terrain_atlas_layout: TerrainAtlasLayout,
     pub shadow_textures: wgpu::BindGroupLayout,
+}
+
+/// Bind group layout for the terrain atlas (group 2). It holds the two atlas
+/// textures (bindings 0-3) plus the three PBR terrain textures (bindings 4-9)
+/// so terrain stays within 4 bind groups, which is the WebGPU and common GPU
+/// minimum (`max_bind_groups = 4`).
+pub struct TerrainAtlasLayout(wgpu::BindGroupLayout);
+
+impl TerrainAtlasLayout {
+    pub fn new(device: &wgpu::Device) -> Self {
+        let mut entries = TerrainAtlasData::layout();
+        for i in 0..3u32 {
+            entries.push(wgpu::BindGroupLayoutEntry {
+                binding: 4 + i * 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            });
+            entries.push(wgpu::BindGroupLayoutEntry {
+                binding: 5 + i * 2,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            });
+        }
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("Terrain atlas layout with PBR textures"),
+            entries: &entries,
+        });
+        Self(layout)
+    }
+
+    pub fn layout(&self) -> &wgpu::BindGroupLayout { &self.0 }
 }
 
 /// A type representing a set of textures that have the same atlas layout and
@@ -629,74 +665,51 @@ impl GlobalsLayouts {
             ],
         });
 
-        let mut pbr_entries = Vec::new();
-        for i in 0..3u32 {
-            pbr_entries.push(wgpu::BindGroupLayoutEntry {
-                binding: i * 2,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            });
-            pbr_entries.push(wgpu::BindGroupLayoutEntry {
-                binding: i * 2 + 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            });
-        }
-        let pbr_terrain_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("PBR terrain layout"),
-            entries: &pbr_entries,
-        });
-
         Self {
             globals,
             figure_sprite_atlas_layout: VoxelAtlasLayout::new(device),
-            terrain_atlas_layout: VoxelAtlasLayout::new(device),
-            pbr_terrain_layout,
+            terrain_atlas_layout: TerrainAtlasLayout::new(device),
             shadow_textures,
         }
     }
 
-    pub fn bind_pbr_terrain(
+    pub fn bind_terrain_atlas_textures(
         &self,
         device: &wgpu::Device,
-        textures: &[Texture; 3],
-    ) -> wgpu::BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("PBR terrain bind group"),
-            layout: &self.pbr_terrain_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&textures[0].view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&textures[0].sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&textures[1].view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::Sampler(&textures[1].sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: wgpu::BindingResource::TextureView(&textures[2].view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: wgpu::BindingResource::Sampler(&textures[2].sampler),
-                },
-            ],
-        })
+        textures: [Texture; 2],
+        pbr: &[Texture; 3],
+    ) -> AtlasTextures<terrain::Locals, TerrainAtlasData> {
+        let mut entries = Vec::new();
+        for (i, tex) in textures.iter().enumerate() {
+            entries.push(wgpu::BindGroupEntry {
+                binding: i as u32 * 2,
+                resource: wgpu::BindingResource::TextureView(&tex.view),
+            });
+            entries.push(wgpu::BindGroupEntry {
+                binding: i as u32 * 2 + 1,
+                resource: wgpu::BindingResource::Sampler(&tex.sampler),
+            });
+        }
+        for (i, tex) in pbr.iter().enumerate() {
+            entries.push(wgpu::BindGroupEntry {
+                binding: 4 + i as u32 * 2,
+                resource: wgpu::BindingResource::TextureView(&tex.view),
+            });
+            entries.push(wgpu::BindGroupEntry {
+                binding: 5 + i as u32 * 2,
+                resource: wgpu::BindingResource::Sampler(&tex.sampler),
+            });
+        }
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("Terrain atlas bind group"),
+            layout: self.terrain_atlas_layout.layout(),
+            entries: &entries,
+        });
+        AtlasTextures {
+            textures,
+            bind_group,
+            phantom: std::marker::PhantomData,
+        }
     }
 
     // Note: this allocation serves the purpose of not having to duplicate code
