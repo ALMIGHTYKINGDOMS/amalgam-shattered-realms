@@ -3,6 +3,7 @@
 pub mod airship_travel;
 mod econ;
 mod nearest_site;
+mod search_cache;
 
 #[cfg(feature = "airship_maps")]
 pub mod airship_route_map;
@@ -819,28 +820,37 @@ impl Civs {
         let avoid_town_enemies = ProximityRequirementsBuilder::new()
             .avoid_all_of(self.town_enemies(), 60)
             .finalize(&world_dims);
-        let loc = (0..100)
-            .flat_map(|_| {
-                find_site_loc(ctx, &avoid_town_enemies, &kind).and_then(|loc| {
-                    town_attributes_of_site(loc, ctx.sim)
+        let loc = {
+            let _search_scope = perf::scope(&perf::CIV_SEARCH);
+            (0..100)
+                .flat_map(|_| {
+                    find_site_loc(ctx, &avoid_town_enemies, &kind).and_then(|loc| {
+                        let sim = &*ctx.sim;
+                        search_cache::cached_town_attributes(loc, || {
+                            town_attributes_of_site(loc, sim)
+                        })
                         .map(|town_attrs| (loc, town_attrs.score()))
+                    })
                 })
-            })
-            // Compare just a few different potential locations (produces diversity)
-            .take(4)
-            .reduce(|a, b| if a.1 > b.1 { a } else { b })?
-            .0;
+                // Compare just a few different potential locations (produces diversity)
+                .take(4)
+                .reduce(|a, b| if a.1 > b.1 { a } else { b })?
+                .0
+        };
 
-        let site = self.establish_site(ctx, loc, |place| Site {
-            kind,
-            site_tmp: None,
-            center: loc,
-            place,
-            /* most economic members have moved to site/Economy */
-            /* last_exports: Stocks::from_default(0.0),
-             * export_targets: Stocks::from_default(0.0),
-             * //trade_states: Stocks::default(), */
-        });
+        let site = {
+            let _establish_scope = perf::scope(&perf::CIV_ESTABLISH);
+            self.establish_site(ctx, loc, |place| Site {
+                kind,
+                site_tmp: None,
+                center: loc,
+                place,
+                /* most economic members have moved to site/Economy */
+                /* last_exports: Stocks::from_default(0.0),
+                 * export_targets: Stocks::from_default(0.0),
+                 * //trade_states: Stocks::default(), */
+            })
+        };
 
         let civ = self.civs.insert(Civ {
             capital: site,
@@ -1473,6 +1483,14 @@ fn find_path(
     prof_span!("find_path");
     const MAX_PATH_ITERS: usize = 100_000;
     let sim = &ctx.sim;
+    // Every walking step costs at least 2.0 (base cost plus the +1.0 added
+    // below) and bridges cost even more, so no path can cost less than
+    // 2 * Chebyshev distance. If the allowed cost is below that, A* could
+    // only ever return `Exhausted`, so skip the whole search.
+    let chebyshev_dist = (a.x - b.x).abs().max((a.y - b.y).abs()) as f32;
+    if max_path_cost < 2.0 * chebyshev_dist {
+        return None;
+    }
     // NOTE: If heuristic overestimates the actual cost, then A* is not guaranteed
     // to produce the least-cost path (since it will explore partially based on
     // the heuristic).
@@ -1524,9 +1542,7 @@ fn walk_in_all_dirs(
     };
     let mut chunks = [None; 8];
     for i in 0..8 {
-        if loc_suitable_for_walking(sim, adjacents[i]) {
-            chunks[i] = sim.get(adjacents[i]);
-        }
+        chunks[i] = search_cache::cached_walk_chunk(sim, adjacents[i]);
     }
 
     for i in 0..8 {
@@ -1574,14 +1590,7 @@ fn walk_in_all_dirs(
 
 /// Return true if a position is suitable for walking on
 fn loc_suitable_for_walking(sim: &WorldSim, loc: Vec2<i32>) -> bool {
-    if sim.get(loc).is_some() {
-        NEIGHBORS.iter().all(|n| {
-            sim.get(loc + *n)
-                .is_some_and(|chunk| !chunk.river.near_water())
-        })
-    } else {
-        false
-    }
+    search_cache::cached_walk_chunk(sim, loc).is_some()
 }
 
 /// Attempt to search for a location that's suitable for site construction
@@ -1730,6 +1739,7 @@ fn town_attributes_with_chunk(
     }
 }
 
+#[derive(Clone, Copy, Debug)]
 pub struct TownSiteAttributes {
     food_score: i32,
     mining_score: i32,
@@ -1822,7 +1832,10 @@ impl SiteKind {
                 if !on_land() {
                     return false;
                 }
-                let attributes = town_attributes_with_chunk(loc, chunk, sim);
+                let attributes = search_cache::cached_town_attributes(loc, || {
+                    Some(town_attributes_with_chunk(loc, chunk, sim))
+                })
+                .expect("cached option is always Some");
                 // aquifer and has_many_rocks was added to make mesa clifftowns suitable for towns
                 (attributes.potable_water || (attributes.aquifer && matches!(self, SiteKind::CliffTown)))
                     && attributes.building_materials
