@@ -16,6 +16,8 @@ use super::frame_stats::FrameTimeStats;
 pub const DEFAULT_BUDGET_MS: f32 = 33.4;
 /// Detail steps in the order they are dropped when frames run long.
 pub const DETAIL_STEPS: [&str; 3] = ["distant shadows", "extra particles", "far foliage"];
+/// Estimated cost of each detail step in milliseconds, same order.
+pub const DETAIL_COSTS_MS: [f32; 3] = [5.0, 4.0, 3.0];
 /// Calm frames needed before one dropped detail step comes back.
 pub const RECOVER_FRAMES: u32 = 120;
 
@@ -32,6 +34,7 @@ pub struct FrameGovernor {
     upload_cap: usize,
     overruns: u64,
     level_changes: u64,
+    pre_empt: bool,
 }
 
 impl FrameGovernor {
@@ -52,8 +55,17 @@ impl FrameGovernor {
             upload_cap: 8,
             overruns: 0,
             level_changes: 0,
+            pre_empt: true,
         };
         governor.apply_caps();
+        governor
+    }
+
+    /// Governor with the 0.1.4 rule: drop a detail step only after an
+    /// over-budget frame. Used by the stutter report as the before state.
+    pub fn new_without_pre_empt(budget_ms: f32) -> Self {
+        let mut governor = Self::new(budget_ms);
+        governor.pre_empt = false;
         governor
     }
 
@@ -71,14 +83,37 @@ impl FrameGovernor {
         self.upload_cap = 8usize.saturating_sub(2 * level).max(2);
     }
 
-    /// Start a frame. `base_ms` is the time already used by work that cannot
-    /// be skipped (simulation, rendering, input).
-    pub fn begin_frame(&mut self, base_ms: f32) {
-        self.spent_ms = if base_ms.is_finite() && base_ms > 0.0 {
-            base_ms
+    /// Cost of the detail steps that are active at `level`.
+    pub fn detail_cost_at_level(level: usize) -> f32 {
+        DETAIL_COSTS_MS
+            .iter()
+            .skip(level.min(DETAIL_STEPS.len()))
+            .sum()
+    }
+
+    /// Cost of the detail steps that are active at the current level.
+    pub fn active_detail_cost_ms(&self) -> f32 { Self::detail_cost_at_level(self.level) }
+
+    /// Start a frame. `render_ms` is the time already used by work that cannot
+    /// be skipped (simulation, rendering, input), without the detail steps.
+    ///
+    /// The governor adds the cost of the active detail steps. If that would
+    /// already pass the budget, it drops detail steps before any work starts,
+    /// so a busy frame does not need a frame over budget to react.
+    pub fn begin_frame(&mut self, render_ms: f32) {
+        let render_ms = if render_ms.is_finite() && render_ms > 0.0 {
+            render_ms
         } else {
             0.0
         };
+        while self.pre_empt
+            && self.level < DETAIL_STEPS.len()
+            && render_ms + Self::detail_cost_at_level(self.level) > self.budget_ms
+        {
+            self.level += 1;
+            self.level_changes = self.level_changes.saturating_add(1);
+        }
+        self.spent_ms = render_ms + self.active_detail_cost_ms();
         self.mesh_started = 0;
         self.uploads_started = 0;
         self.apply_caps();
@@ -181,20 +216,34 @@ pub struct WalkReport {
 }
 
 const BASE_RENDER_MS: f32 = 8.0;
-const DETAIL_COSTS_MS: [f32; 3] = [5.0, 4.0, 3.0];
 const HITCH_BASE_RENDER_MS: f32 = 22.0;
 const MESH_COST_MS: f32 = 3.5;
 const UPLOAD_COST_MS: f32 = 1.2;
 
-impl FrameGovernor {
-    fn active_detail_cost_ms(&self) -> f32 {
-        DETAIL_STEPS
-            .iter()
-            .zip(DETAIL_COSTS_MS)
-            .filter(|(name, _)| self.detail_enabled(name))
-            .map(|(_, cost)| cost)
-            .sum()
+/// Prepare a frame and start all work that fits in the budget.
+/// Returns the frame time in milliseconds. Used by the walk and stutter tests.
+pub fn run_governed_frame(
+    governor: &mut FrameGovernor,
+    render_ms: f32,
+    queue_mesh: &mut usize,
+    queue_uploads: &mut usize,
+    mesh_done: &mut usize,
+    uploads_done: &mut usize,
+    mesh_cost_ms: f32,
+    upload_cost_ms: f32,
+) -> f32 {
+    governor.begin_frame(render_ms);
+    while *queue_mesh > 0 && governor.try_start_mesh(mesh_cost_ms) {
+        *queue_mesh -= 1;
+        *mesh_done += 1;
     }
+    while *queue_uploads > 0 && governor.try_start_upload(upload_cost_ms) {
+        *queue_uploads -= 1;
+        *uploads_done += 1;
+    }
+    let ms = governor.spent_ms();
+    governor.end_frame(ms);
+    ms
 }
 
 /// Simulate a 1100-frame camera walk: calm frames, a walk into a busy town
@@ -227,18 +276,16 @@ pub fn scripted_camera_walk(use_governor: bool, budget_ms: f32) -> WalkReport {
             BASE_RENDER_MS
         };
         let frame_ms = if use_governor {
-            let base = rendering + governor.active_detail_cost_ms();
-            governor.begin_frame(base);
-            while queue_mesh > 0 && governor.try_start_mesh(MESH_COST_MS) {
-                queue_mesh -= 1;
-                mesh_done += 1;
-            }
-            while queue_uploads > 0 && governor.try_start_upload(UPLOAD_COST_MS) {
-                queue_uploads -= 1;
-                uploads_done += 1;
-            }
-            let ms = governor.spent_ms();
-            governor.end_frame(ms);
+            let ms = run_governed_frame(
+                &mut governor,
+                rendering,
+                &mut queue_mesh,
+                &mut queue_uploads,
+                &mut mesh_done,
+                &mut uploads_done,
+                MESH_COST_MS,
+                UPLOAD_COST_MS,
+            );
             max_level = max_level.max(governor.level());
             ms
         } else {
@@ -286,15 +333,17 @@ mod tests {
     #[test]
     fn work_caps_and_budget_stop_extra_work() {
         let mut governor = FrameGovernor::new(33.4);
+        // Level 0: detail steps cost 12 ms, so 10 ms render leaves 11.4 ms.
         governor.begin_frame(10.0);
-        assert!(governor.can_spend(23.0));
-        assert!(!governor.can_spend(24.0));
-        // Four mesh jobs fit by cap, but the budget stops before that.
+        assert!((governor.spent_ms() - 22.0).abs() < 1e-4);
+        assert!(governor.can_spend(11.0));
+        assert!(!governor.can_spend(12.0));
+        // Four mesh jobs fit by cap, but the budget stops after one.
         let mut started = 0;
         while governor.try_start_mesh(10.0) {
             started += 1;
         }
-        assert_eq!(started, 2);
+        assert_eq!(started, 1);
         assert!(governor.spent_ms() <= 33.4);
         governor.begin_frame(0.0);
         let mut uploads = 0;
@@ -303,6 +352,45 @@ mod tests {
         }
         assert_eq!(uploads, 8);
         assert!(!governor.try_start_mesh(-1.0));
+    }
+
+    #[test]
+    fn busy_frame_lowers_level_and_calm_frames_resume_work() {
+        let mut governor = FrameGovernor::new(33.4);
+        // Level 0: 4 mesh jobs per frame.
+        governor.begin_frame(8.0);
+        let mut started = 0;
+        while governor.try_start_mesh(0.5) {
+            started += 1;
+        }
+        assert_eq!(started, governor.mesh_cap());
+        let mut jobs_before = started;
+        assert_eq!(jobs_before, 4);
+        // A busy frame lowers the level at once, before work starts.
+        governor.begin_frame(22.0);
+        assert_eq!(governor.level(), 1);
+        assert!(!governor.detail_enabled("distant shadows"));
+        let mut jobs_after = 0;
+        while governor.try_start_mesh(0.5) {
+            jobs_after += 1;
+        }
+        assert!(jobs_after < jobs_before, "busy frame must start less work: {jobs_after} vs {jobs_before}");
+        assert_eq!(jobs_after, 3);
+        assert_eq!(governor.mesh_cap(), 3);
+        // Work resumes after calm frames: the level comes back to 0.
+        for _ in 0..RECOVER_FRAMES {
+            governor.begin_frame(8.0);
+            assert!(governor.try_start_mesh(0.5));
+            governor.end_frame(governor.spent_ms());
+        }
+        assert_eq!(governor.level(), 0);
+        governor.begin_frame(8.0);
+        let mut resumed = 0;
+        while governor.try_start_mesh(0.5) {
+            resumed += 1;
+        }
+        assert_eq!(resumed, 4);
+        assert!(governor.detail_enabled("distant shadows"));
     }
 
     #[test]
@@ -350,11 +438,11 @@ mod tests {
         assert!(before.over_budget_frames > 100, "{before:?}");
         assert!(before.p99_ms > 40.0, "{before:?}");
         assert!(before.max_ms > 45.0, "{before:?}");
-        // After: the budget holds, apart from the first frame of the render
-        // hitch that happens before the governor can drop a detail step.
+        // After: the governor drops a detail step as soon as the frame would
+        // pass the budget, so no frame passes the budget at all.
         assert!(after.p99_ms <= DEFAULT_BUDGET_MS + 0.01, "{after:?}");
-        assert!(after.over_budget_frames <= 2, "{after:?}");
-        assert!(after.max_ms <= 36.0, "{after:?}");
+        assert_eq!(after.over_budget_frames, 0, "{after:?}");
+        assert!(after.max_ms <= DEFAULT_BUDGET_MS + 0.01, "{after:?}");
         // Work still finishes, and all generated work is done in both runs.
         assert_eq!(after.work_left, 0, "{after:?}");
         assert_eq!(before.work_left, 0);
