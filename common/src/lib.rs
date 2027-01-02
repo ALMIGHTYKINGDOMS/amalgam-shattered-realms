@@ -34,6 +34,7 @@ pub mod realm_content;
 pub mod sky_caves;
 pub mod realm_hearthwake;
 pub mod realm_blocks;
+pub mod realm_buildings;
 pub mod realm_combat;
 pub mod realm_portals;
 #[cfg(test)]
@@ -110,6 +111,8 @@ pub mod tether;
 pub mod time;
 pub mod trade;
 pub mod villagers;
+pub mod building_plan;
+pub mod building_use;
 pub mod hearthwake_art;
 pub mod hearthwake_audio;
 pub mod hearthwake_story;

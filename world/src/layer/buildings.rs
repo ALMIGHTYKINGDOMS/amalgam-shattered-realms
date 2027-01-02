@@ -36,13 +36,47 @@ impl BuildingTheme {
         }
     }
 
-    pub fn palette(self) -> BuildingPalette {
+    pub fn palette(self) -> BuildingPalette { self.palette_for_level(1) }
+
+    /// Building palette for a realm theme and building level (1..=5).
+    pub fn palette_for_level(self, level: u8) -> BuildingPalette {
         match self {
-            Self::Overworld => BuildingPalette::OVERWORLD,
-            // Hook: swap these ids for Hearthwake Reach realm blocks when the
-            // realm gets its own building art. The layout stays unchanged.
-            Self::Hearthwake => BuildingPalette::OVERWORLD,
+            Self::Overworld => BuildingPalette::overworld_for_level(level),
+            Self::Hearthwake => BuildingPalette::hearthwake_for_level(level),
         }
+    }
+}
+
+fn hw_bld(level: u8, role: &'static str) -> &'static str {
+    macro_rules! level_id {
+        ($l:literal) => {
+            match role {
+                "wall" => concat!("hw_bld_l", stringify!($l), "_wall"),
+                "wall_alt" => concat!("hw_bld_l", stringify!($l), "_wall_alt"),
+                "wall_civic" => concat!("hw_bld_l", stringify!($l), "_wall_civic"),
+                "floor" => concat!("hw_bld_l", stringify!($l), "_floor"),
+                "floor_alt" => concat!("hw_bld_l", stringify!($l), "_floor_alt"),
+                "floor_civic" => concat!("hw_bld_l", stringify!($l), "_floor_civic"),
+                "roof" => concat!("hw_bld_l", stringify!($l), "_roof"),
+                "roof_alt" => concat!("hw_bld_l", stringify!($l), "_roof_alt"),
+                "ridge" => concat!("hw_bld_l", stringify!($l), "_ridge"),
+                "beam" => concat!("hw_bld_l", stringify!($l), "_beam"),
+                "pillar" => concat!("hw_bld_l", stringify!($l), "_pillar"),
+                "door" => concat!("hw_bld_l", stringify!($l), "_door"),
+                "window" => concat!("hw_bld_l", stringify!($l), "_window"),
+                "stain" => concat!("hw_bld_l", stringify!($l), "_stain"),
+                "trim" => concat!("hw_bld_l", stringify!($l), "_trim"),
+                "foundation" => concat!("hw_bld_l", stringify!($l), "_foundation"),
+                _ => concat!("hw_bld_l", stringify!($l), "_wall"),
+            }
+        };
+    }
+    match level.clamp(1, 5) {
+        1 => level_id!(1),
+        2 => level_id!(2),
+        3 => level_id!(3),
+        4 => level_id!(4),
+        _ => level_id!(5),
     }
 }
 
@@ -79,6 +113,198 @@ pub struct BuildingPalette {
 }
 
 impl BuildingPalette {
+    /// Hearthwake Reach building palette. Every id is a Hearthwake realm
+    /// building block with its own per-face PBR textures.
+    pub fn hearthwake_for_level(level: u8) -> Self {
+        Self {
+            wall_cobble: hw_bld(level, "wall"),
+            wall_brick: hw_bld(level, "wall_civic"),
+            wall_plaster: hw_bld(level, "wall_alt"),
+            wall_wood: hw_bld(level, "wall"),
+            wall_sandstone: hw_bld(level, "wall_alt"),
+            wall_granite: hw_bld(level, "wall_civic"),
+            wall_marble: hw_bld(level, "wall_civic"),
+            wall_limestone: hw_bld(level, "wall_alt"),
+            trim: hw_bld(level, "trim"),
+            floor_wood: hw_bld(level, "floor"),
+            floor_stone: hw_bld(level, "floor_alt"),
+            floor_civic: hw_bld(level, "floor_civic"),
+            floor_marble: hw_bld(level, "floor_civic"),
+            floor_slab: hw_bld(level, "floor"),
+            roof_tile: hw_bld(level, "roof"),
+            roof_slate: hw_bld(level, "roof_alt"),
+            roof_dark: hw_bld(level, "roof_alt"),
+            roof_copper: hw_bld(level, "roof"),
+            ridge: hw_bld(level, "ridge"),
+            ridge_dark: hw_bld(level, "ridge"),
+            door_wood: hw_bld(level, "door"),
+            door_pine: hw_bld(level, "door"),
+            door_stone: hw_bld(level, "door"),
+            frame: hw_bld(level, "window"),
+            frame_dark: hw_bld(level, "window"),
+            foundation: hw_bld(level, "foundation"),
+            ladder: hw_bld(level, "beam"),
+            pillar: hw_bld(level, "pillar"),
+        }
+    }
+
+    /// Overworld building palette at a level: timber and thatch at level 1 up
+    /// to stone, copper and slate at level 5.
+    pub fn overworld_for_level(level: u8) -> Self {
+        match level.clamp(1, 5) {
+            1 => Self {
+                wall_cobble: "planks_oak",
+                wall_brick: "planks_oak",
+                wall_plaster: "wattle",
+                wall_wood: "wood_oak_planks",
+                wall_sandstone: "planks_oak",
+                wall_granite: "planks_dark",
+                wall_marble: "planks_oak",
+                wall_limestone: "wattle",
+                trim: "wood_oak_log",
+                floor_wood: "wood_oak_planks",
+                floor_stone: "cobble",
+                floor_civic: "planks_oak",
+                floor_marble: "planks_oak",
+                floor_slab: "wood_oak_planks",
+                roof_tile: "thatch",
+                roof_slate: "thatch",
+                roof_dark: "thatch",
+                roof_copper: "thatch",
+                ridge: "thatch",
+                ridge_dark: "thatch",
+                door_wood: "wood_oak_door",
+                door_pine: "planks_oak_door",
+                door_stone: "planks_oak_door",
+                frame: "window_frame_oak",
+                frame_dark: "window_frame_oak",
+                foundation: "cobble",
+                ladder: "ladder_oak",
+                pillar: "wood_oak_log",
+            },
+            2 => Self {
+                wall_cobble: "wood_oak_planks",
+                wall_brick: "plaster",
+                wall_plaster: "plaster",
+                wall_wood: "wood_oak_planks",
+                wall_sandstone: "planks_light",
+                wall_granite: "planks_dark",
+                wall_marble: "plaster",
+                wall_limestone: "plaster",
+                trim: "wood_oak_log",
+                floor_wood: "wood_oak_planks",
+                floor_stone: "planks_dark",
+                floor_civic: "planks_oak",
+                floor_marble: "wood_oak_planks",
+                floor_slab: "wood_oak_planks",
+                roof_tile: "roof_tiles",
+                roof_slate: "roof_tiles",
+                roof_dark: "roof_tiles",
+                roof_copper: "roof_tiles",
+                ridge: "roof_tiles",
+                ridge_dark: "roof_tiles",
+                door_wood: "wood_oak_door",
+                door_pine: "wood_pine_door",
+                door_stone: "wood_pine_door",
+                frame: "window_frame_oak",
+                frame_dark: "window_frame_pine",
+                foundation: "cobble",
+                ladder: "ladder_oak",
+                pillar: "wood_oak_log",
+            },
+            3 => Self {
+                wall_cobble: "stonefam_cobble_block",
+                wall_brick: "stonefam_bricks_block",
+                wall_plaster: "stonefam_limestone_block",
+                wall_wood: "wood_oak_planks",
+                wall_sandstone: "stonefam_sandstone_block",
+                wall_granite: "stonefam_granite_block",
+                wall_marble: "stonefam_marble_block",
+                wall_limestone: "stonefam_limestone_block",
+                trim: "wood_oak_log",
+                floor_wood: "wood_oak_planks",
+                floor_stone: "stonefam_cobble_block",
+                floor_civic: "stonefam_polished_block",
+                floor_marble: "stonefam_marble_block",
+                floor_slab: "wood_oak_planks",
+                roof_tile: "roof_ridge_tile",
+                roof_slate: "roof_ridge_tile",
+                roof_dark: "roof_ridge_dark",
+                roof_copper: "roof_ridge_copper",
+                ridge: "roof_ridge_tile",
+                ridge_dark: "roof_ridge_dark",
+                door_wood: "wood_oak_door",
+                door_pine: "wood_pine_door",
+                door_stone: "stone_bricks_door",
+                frame: "window_frame_oak",
+                frame_dark: "window_frame_dark",
+                foundation: "stonefam_cobble_block",
+                ladder: "ladder_oak",
+                pillar: "wood_oak_log",
+            },
+            4 => Self {
+                wall_cobble: "stonefam_cobble_block",
+                wall_brick: "stonefam_bricks_block",
+                wall_plaster: "stonefam_limestone_block",
+                wall_wood: "stonefam_limestone_block",
+                wall_sandstone: "stonefam_sandstone_block",
+                wall_granite: "stonefam_granite_block",
+                wall_marble: "stonefam_marble_block",
+                wall_limestone: "stonefam_limestone_block",
+                trim: "wood_oak_log",
+                floor_wood: "wood_oak_planks",
+                floor_stone: "stonefam_cobble_block",
+                floor_civic: "stonefam_polished_block",
+                floor_marble: "stonefam_marble_block",
+                floor_slab: "wood_oak_planks",
+                roof_tile: "roof_ridge_copper",
+                roof_slate: "roof_ridge_copper",
+                roof_dark: "roof_ridge_copper",
+                roof_copper: "roof_ridge_copper",
+                ridge: "roof_ridge_dark",
+                ridge_dark: "roof_ridge_dark",
+                door_wood: "wood_oak_door",
+                door_pine: "wood_pine_door",
+                door_stone: "stone_bricks_door",
+                frame: "window_frame_dark",
+                frame_dark: "window_frame_dark",
+                foundation: "stonefam_cobble_block",
+                ladder: "ladder_oak",
+                pillar: "wood_oak_log",
+            },
+            _ => Self {
+                wall_cobble: "stonefam_granite_block",
+                wall_brick: "stonefam_bricks_block",
+                wall_plaster: "stonefam_limestone_block",
+                wall_wood: "stonefam_limestone_block",
+                wall_sandstone: "stonefam_sandstone_block",
+                wall_granite: "stonefam_granite_block",
+                wall_marble: "stonefam_marble_block",
+                wall_limestone: "stonefam_limestone_block",
+                trim: "stonefam_polished_block",
+                floor_wood: "stonefam_polished_block",
+                floor_stone: "stonefam_polished_block",
+                floor_civic: "stonefam_polished_block",
+                floor_marble: "stonefam_marble_block",
+                floor_slab: "stonefam_polished_block",
+                roof_tile: "roof_ridge_slate",
+                roof_slate: "roof_ridge_slate",
+                roof_dark: "roof_ridge_slate",
+                roof_copper: "roof_ridge_slate",
+                ridge: "roof_ridge_dark",
+                ridge_dark: "roof_ridge_dark",
+                door_wood: "wood_oak_door",
+                door_pine: "wood_pine_door",
+                door_stone: "stone_bricks_door",
+                frame: "window_frame_dark",
+                frame_dark: "window_frame_dark",
+                foundation: "stonefam_polished_block",
+                ladder: "stonefam_polished_block",
+                pillar: "stonefam_polished_block",
+            },
+        }
+    }
+
     pub const OVERWORLD: Self = Self {
         wall_cobble: "stonefam_cobble_block",
         wall_brick: "stonefam_bricks_block",
@@ -232,6 +458,24 @@ impl BuildingKind {
         !matches!(self, Self::MarketStall | Self::Well | Self::WallSegment)
     }
 
+    /// Footprint size at a building level (1..=5). Higher levels are larger.
+    pub fn size_for_level(self, level: u8) -> Vec2<i32> {
+        let base = self.default_size();
+        let grow = match level.clamp(1, 5) {
+            1 => 0,
+            2 => 0,
+            3 => 1,
+            4 => 1,
+            _ => 2,
+        };
+        let grow_y = match level.clamp(1, 5) {
+            1 | 2 => 0,
+            3 | 4 => 1,
+            _ => 2,
+        };
+        Vec2::new(base.x + grow, base.y + grow_y)
+    }
+
     pub fn default_size(self) -> Vec2<i32> {
         match self {
             Self::Cottage => Vec2::new(7, 6),
@@ -295,9 +539,13 @@ pub struct BuildingMarker {
     pub owner_household_id: String,
     pub sleep_spots: Vec<Vec3<i32>>,
     pub stock_spots: Vec<Vec3<i32>>,
+    /// Counters, forges, ovens, altars and thrones where a worker stands.
+    pub work_spots: Vec<Vec3<i32>>,
     pub rooms: Vec<BuildingRoom>,
     pub theme: BuildingTheme,
     pub realm: RealmStyle,
+    /// Building level 1..=5: changes materials, size and furnishing.
+    pub level: u8,
     pub base_z: i32,
     pub center: Vec2<i32>,
     pub size: Vec2<i32>,
@@ -411,6 +659,7 @@ struct BuildingLayout {
     furnishings: Vec<FurnishingPlacement>,
     sleep_spots: Vec<Vec3<i32>>,
     stock_spots: Vec<Vec3<i32>>,
+    work_spots: Vec<Vec3<i32>>,
     rooms: Vec<BuildingRoom>,
     door: Option<Vec3<i32>>,
 }
@@ -432,8 +681,58 @@ fn push_partition(
     }
 }
 
-fn shell_for(kind: BuildingKind, variant: u8, theme: BuildingTheme) -> ShellSpec {
-    let p = theme.palette();
+/// Map hard-coded overworld decoration and furniture ids to Hearthwake realm
+/// blocks when the Hearthwake theme is active.
+fn themed_id(theme: BuildingTheme, level: u8, id: &'static str) -> &'static str {
+    if theme == BuildingTheme::Overworld || id.starts_with("hw_") {
+        return id;
+    }
+    let p = theme.palette_for_level(level);
+    match id {
+        "stonefam_cobble_block" => p.foundation,
+        "stonefam_granite_block" => p.wall_granite,
+        "stonefam_bricks_block" => p.wall_brick,
+        "stonefam_bricks_wall" => p.wall_brick,
+        "stonefam_polished_block" => p.floor_civic,
+        "stonefam_marble_block" => p.floor_marble,
+        "roof_ridge_tile" => p.ridge,
+        "roof_ridge_dark" => p.ridge_dark,
+        "roof_ridge_slate" => p.ridge,
+        "roof_ridge_copper" => p.ridge,
+        "wood_oak_log" => p.pillar,
+        "wood_oak_fence" => p.trim,
+        "wood_oak_slab" => p.roof_tile,
+        "wood_oak_planks" => p.floor_wood,
+        "table_oak" => "hw_oak_beam_raw",
+        "chair_oak" => "hw_oak_beam_smooth",
+        "shelf_oak" => "hw_oak_block_smooth",
+        "bookshelf_oak" => "hw_oak_block_smooth",
+        "barrel_oak" | "crate_oak" => "hw_driftwood_block_smooth",
+        "oven_brick" => "hw_brick_block_weathered",
+        "lantern_iron" | "lantern_copper" | "lantern_gold" | "lantern_stone" => {
+            "hw_copper_lantern_glowing"
+        }
+        "banner_purple" | "banner_red" | "banner_green" | "banner_blue" | "banner_white" => {
+            "hw_decor_hearth_banner"
+        }
+        "smithing_bellows" | "smithing_quench" | "smithing_grindstone"
+        | "smithing_smithing_table" => "hw_tin_beam_smooth",
+        "millstone" => "hw_coast_stone_block_smooth",
+        "windmill_bearing" => "hw_tin_beam_smooth",
+        "windmill_sail" | "windmill_sail_white" => "hw_thatch_roof_raw",
+        "chimney_stone" | "chimney_brick" => {
+            if theme == BuildingTheme::Hearthwake {
+                hw_bld(level, "stain")
+            } else {
+                p.wall_brick
+            }
+        }
+        _ => id,
+    }
+}
+
+fn shell_for(kind: BuildingKind, variant: u8, theme: BuildingTheme, level: u8) -> ShellSpec {
+    let p = theme.palette_for_level(level);
     let roof_cycle = [
         p.roof_tile,
         p.roof_slate,
@@ -685,6 +984,7 @@ fn building_layout(
     variant: u8,
     name: &str,
     theme: BuildingTheme,
+    level: u8,
 ) -> BuildingLayout {
     let (x0, x1, y0, y1) = (
         center.x - size.x / 2,
@@ -698,7 +998,8 @@ fn building_layout(
     let iy1 = y1 - 1;
     let door_y = if door_south { y1 } else { y0 };
     let bz = base_z;
-    let mut shell = shell_for(kind, variant, theme);
+    let level = level.clamp(1, 5);
+    let mut shell = shell_for(kind, variant, theme, level);
     let mut furn: Vec<FurnishingPlacement> = Vec::new();
     let mut rooms: Vec<BuildingRoom> = Vec::new();
     let mut door = Some(Vec3::new(center.x, door_y, bz));
@@ -1084,14 +1385,83 @@ fn building_layout(
         }
     }
 
+    // Higher building levels add extra furnishing in the free interior space.
+    if !matches!(
+        kind,
+        BuildingKind::Well | BuildingKind::WallSegment | BuildingKind::Gate | BuildingKind::CastleKeep
+    ) {
+        let extras = (level.saturating_sub(1) * 2) as usize;
+        if extras > 0 && ix1 > ix0 && iy1 > iy0 {
+            let mut occupied: std::collections::HashSet<(i32, i32, i32)> = furn
+                .iter()
+                .filter(|p| matches!(p.furnishing, Furnishing::Wall(_)) || p.pos.z == bz)
+                .map(|p| (p.pos.x, p.pos.y, p.pos.z))
+                .collect();
+            let door_pos = door.map(|d| (d.x, d.y));
+            let extra_kinds = [
+                Furnishing::Shelf,
+                Furnishing::Crate,
+                Furnishing::Lantern("lantern_copper"),
+                Furnishing::Bookshelf,
+                Furnishing::Barrel,
+                Furnishing::Chair,
+                Furnishing::Table,
+                Furnishing::Chest(CHEST_LOOT),
+            ];
+            let mut added = 0usize;
+            'outer: for y in iy0..=iy1 {
+                for x in ix0..=ix1 {
+                    if added >= extras {
+                        break 'outer;
+                    }
+                    if door_pos.is_some_and(|(dx, dy)| dx == x && dy == y) {
+                        continue;
+                    }
+                    if let Some((dx, dy)) = door_pos {
+                        let inside_y = if door_south { dy - 1 } else { dy + 1 };
+                        if x == dx && y == inside_y {
+                            continue;
+                        }
+                    }
+                    let key = (x, y, bz);
+                    if occupied.contains(&key) {
+                        continue;
+                    }
+                    // Stay off partition walls at this height.
+                    if furn.iter().any(|p| {
+                        matches!(p.furnishing, Furnishing::Wall(_))
+                            && p.pos.x == x
+                            && p.pos.y == y
+                            && p.pos.z == bz
+                    }) {
+                        continue;
+                    }
+                    let furnishing = extra_kinds[added % extra_kinds.len()].clone();
+                    // Higher levels also add a second storage spot near the walls.
+                    if added % 3 == 2 {
+                        for zoff in 0..=2 {
+                            occupied.insert((x, y, bz + zoff));
+                        }
+                    }
+                    occupied.insert(key);
+                    put(&mut furn, Vec3::new(x, y, bz), furnishing);
+                    added += 1;
+                }
+            }
+        }
+    }
+
     let mut sleep_spots = Vec::new();
     let mut stock_spots = Vec::new();
+    let mut work_spots = Vec::new();
     for p in &furn {
         match p.furnishing {
             Furnishing::BedHead => sleep_spots.push(p.pos),
             Furnishing::Shelf | Furnishing::Bookshelf | Furnishing::Counter => {
                 stock_spots.push(p.pos)
             }
+            Furnishing::Counter | Furnishing::Anvil | Furnishing::Forge | Furnishing::Oven
+            | Furnishing::Altar | Furnishing::Throne => work_spots.push(p.pos),
             Furnishing::Chest(_) => {}
             _ => {}
         }
@@ -1104,6 +1474,7 @@ fn building_layout(
         furnishings: furn,
         sleep_spots,
         stock_spots,
+        work_spots,
         rooms,
         door,
     }
@@ -1122,9 +1493,11 @@ pub fn make_marker(
     theme: BuildingTheme,
     realm: RealmStyle,
     name: &str,
+    level: u8,
 ) -> BuildingMarker {
-    let size = kind.default_size();
-    let layout = building_layout(kind, center, size, base_z, door_south, variant, name, theme);
+    let level = level.clamp(1, 5);
+    let size = kind.size_for_level(level);
+    let layout = building_layout(kind, center, size, base_z, door_south, variant, name, theme, level);
     let household = if kind.is_home() || kind.is_shop() || matches!(kind, BuildingKind::CastleKeep) {
         format!("{place_key}-household-{index:02}")
     } else {
@@ -1149,9 +1522,11 @@ pub fn make_marker(
         owner_household_id: household,
         sleep_spots: layout.sleep_spots,
         stock_spots: layout.stock_spots,
+        work_spots: layout.work_spots,
         rooms: layout.rooms,
         theme,
         realm,
+        level,
         base_z,
         center,
         size,
@@ -1161,36 +1536,42 @@ pub fn make_marker(
     }
 }
 
-fn write_furnishing<W: BuildingWriter>(w: &mut W, p: &FurnishingPlacement) {
+fn write_furnishing<W: BuildingWriter>(
+    w: &mut W,
+    p: &FurnishingPlacement,
+    theme: BuildingTheme,
+    level: u8,
+) {
     let pos = p.pos;
+    let id = |id: &'static str| themed_id(theme, level, id);
     match p.furnishing {
         Furnishing::BedHead => w.set_block(pos, Block::air(SpriteKind::BedWoodWoodlandHead)),
         Furnishing::BedTail => w.set_block(pos, Block::air(SpriteKind::BedWoodWoodlandTail)),
-        Furnishing::Table => w.set_id(pos, "table_oak"),
-        Furnishing::Chair => w.set_id(pos, "chair_oak"),
+        Furnishing::Table => w.set_id(pos, id("table_oak")),
+        Furnishing::Chair => w.set_id(pos, id("chair_oak")),
         Furnishing::Chest(loot) => w.chest(pos, loot),
         Furnishing::Hearth => w.set_block(pos, Block::air(SpriteKind::Hearth)),
-        Furnishing::Shelf => w.set_id(pos, "shelf_oak"),
-        Furnishing::Bookshelf => w.set_id(pos, "bookshelf_oak"),
-        Furnishing::Counter => w.set_id(pos, "wood_oak_planks"),
-        Furnishing::Oven => w.set_id(pos, "oven_brick"),
-        Furnishing::Barrel => w.set_id(pos, "barrel_oak"),
-        Furnishing::Crate => w.set_id(pos, "crate_oak"),
-        Furnishing::Lantern(id) => w.set_id(pos, id),
-        Furnishing::Banner(id) => w.set_id(pos, id),
+        Furnishing::Shelf => w.set_id(pos, id("shelf_oak")),
+        Furnishing::Bookshelf => w.set_id(pos, id("bookshelf_oak")),
+        Furnishing::Counter => w.set_id(pos, id("wood_oak_planks")),
+        Furnishing::Oven => w.set_id(pos, id("oven_brick")),
+        Furnishing::Barrel => w.set_id(pos, id("barrel_oak")),
+        Furnishing::Crate => w.set_id(pos, id("crate_oak")),
+        Furnishing::Lantern(lantern) => w.set_id(pos, id(lantern)),
+        Furnishing::Banner(banner) => w.set_id(pos, id(banner)),
         Furnishing::Anvil => w.set_block(pos, Block::air(SpriteKind::Anvil)),
         Furnishing::Forge => w.set_block(pos, Block::air(SpriteKind::Forge)),
-        Furnishing::Bellows => w.set_id(pos, "smithing_bellows"),
-        Furnishing::Quench => w.set_id(pos, "smithing_quench"),
-        Furnishing::Grindstone => w.set_id(pos, "smithing_grindstone"),
-        Furnishing::SmithingTable => w.set_id(pos, "smithing_smithing_table"),
-        Furnishing::Millstone => w.set_id(pos, "millstone"),
-        Furnishing::WindmillBearing => w.set_id(pos, "windmill_bearing"),
-        Furnishing::WindmillSail(id) => w.set_id(pos, id),
+        Furnishing::Bellows => w.set_id(pos, id("smithing_bellows")),
+        Furnishing::Quench => w.set_id(pos, id("smithing_quench")),
+        Furnishing::Grindstone => w.set_id(pos, id("smithing_grindstone")),
+        Furnishing::SmithingTable => w.set_id(pos, id("smithing_smithing_table")),
+        Furnishing::Millstone => w.set_id(pos, id("millstone")),
+        Furnishing::WindmillBearing => w.set_id(pos, id("windmill_bearing")),
+        Furnishing::WindmillSail(sail) => w.set_id(pos, id(sail)),
         Furnishing::Bench => w.set_block(pos, Block::air(SpriteKind::BenchWoodWoodland)),
-        Furnishing::Altar => w.set_id(pos, "stonefam_marble_block"),
-        Furnishing::Throne => w.set_id(pos, "chair_oak"),
-        Furnishing::Wall(id) => w.set_id(pos, id),
+        Furnishing::Altar => w.set_id(pos, id("stonefam_marble_block")),
+        Furnishing::Throne => w.set_id(pos, id("chair_oak")),
+        Furnishing::Wall(wall) => w.set_id(pos, wall),
     }
 }
 
@@ -1342,6 +1723,7 @@ fn render_shell<W: BuildingWriter>(
         let k = (ch_y - y0).min(y1 - ch_y).max(0);
         let rz = roof_base + k;
         let id = if b.variant % 2 == 0 { "chimney_stone" } else { "chimney_brick" };
+        let id = themed_id(b.theme, b.level, id);
         w.set_id(Vec3::new(ch_x, ch_y, rz + 1), id);
         w.set_id(Vec3::new(ch_x, ch_y, rz + 2), id);
     }
@@ -1355,9 +1737,9 @@ fn render_well<W: BuildingWriter>(w: &mut W, b: &BuildingMarker) {
     for y in y0..=y1 {
         for x in x0..=x1 {
             for z in (bz - 4)..bz {
-                w.set_id(Vec3::new(x, y, z), "stonefam_cobble_block");
+                w.set_id(Vec3::new(x, y, z), themed_id(b.theme, b.level, "stonefam_cobble_block"));
             }
-            w.set_id(Vec3::new(x, y, bz - 1), "stonefam_cobble_block");
+            w.set_id(Vec3::new(x, y, bz - 1), themed_id(b.theme, b.level, "stonefam_cobble_block"));
             for z in bz..(bz + 4) {
                 w.clear(Vec3::new(x, y, z));
             }
@@ -1369,20 +1751,20 @@ fn render_well<W: BuildingWriter>(w: &mut W, b: &BuildingMarker) {
                 w.set_block(Vec3::new(cx, cy, bz), Block::water(SpriteKind::Empty));
                 w.set_block(Vec3::new(cx, cy, bz - 1), Block::water(SpriteKind::Empty));
             } else {
-                w.set_id(Vec3::new(cx + dx, cy + dy, bz), "stonefam_cobble_block");
+                w.set_id(Vec3::new(cx + dx, cy + dy, bz), themed_id(b.theme, b.level, "stonefam_cobble_block"));
             }
         }
     }
     for (dx, dy) in [(-2, 0), (2, 0), (0, -2), (0, 2)] {
-        w.set_id(Vec3::new(cx + dx, cy + dy, bz), "stonefam_cobble_block");
-        w.set_id(Vec3::new(cx + dx, cy + dy, bz + 1), "wood_oak_fence");
-        w.set_id(Vec3::new(cx + dx, cy + dy, bz + 2), "roof_ridge_tile");
-        w.set_id(Vec3::new(cx + dx, cy + dy, bz + 3), "roof_ridge_tile");
+        w.set_id(Vec3::new(cx + dx, cy + dy, bz), themed_id(b.theme, b.level, "stonefam_cobble_block"));
+        w.set_id(Vec3::new(cx + dx, cy + dy, bz + 1), themed_id(b.theme, b.level, "wood_oak_fence"));
+        w.set_id(Vec3::new(cx + dx, cy + dy, bz + 2), themed_id(b.theme, b.level, "roof_ridge_tile"));
+        w.set_id(Vec3::new(cx + dx, cy + dy, bz + 3), themed_id(b.theme, b.level, "roof_ridge_tile"));
     }
-    w.set_id(Vec3::new(cx, cy - 1, bz + 3), "roof_ridge_tile");
-    w.set_id(Vec3::new(cx, cy + 1, bz + 3), "roof_ridge_tile");
+    w.set_id(Vec3::new(cx, cy - 1, bz + 3), themed_id(b.theme, b.level, "roof_ridge_tile"));
+    w.set_id(Vec3::new(cx, cy + 1, bz + 3), themed_id(b.theme, b.level, "roof_ridge_tile"));
     // Clear a walk-up tile on the south side.
-    w.set_id(Vec3::new(cx, cy + 3, bz - 1), "stonefam_cobble_block");
+    w.set_id(Vec3::new(cx, cy + 3, bz - 1), themed_id(b.theme, b.level, "stonefam_cobble_block"));
     for z in bz..(bz + 3) {
         w.clear(Vec3::new(cx, cy + 3, z));
     }
@@ -1395,9 +1777,9 @@ fn render_market_stall<W: BuildingWriter>(w: &mut W, b: &BuildingMarker, layout:
     for y in y0..=y1 {
         for x in x0..=x1 {
             for z in (bz - 4)..bz {
-                w.set_id(Vec3::new(x, y, z), "stonefam_cobble_block");
+                w.set_id(Vec3::new(x, y, z), themed_id(b.theme, b.level, "stonefam_cobble_block"));
             }
-            w.set_id(Vec3::new(x, y, bz - 1), "stonefam_cobble_block");
+            w.set_id(Vec3::new(x, y, bz - 1), themed_id(b.theme, b.level, "stonefam_cobble_block"));
             for z in bz..(bz + 5) {
                 w.clear(Vec3::new(x, y, z));
             }
@@ -1405,17 +1787,17 @@ fn render_market_stall<W: BuildingWriter>(w: &mut W, b: &BuildingMarker, layout:
     }
     for (px, py) in [(x0, y0), (x1, y0), (x0, y1), (x1, y1)] {
         for z in bz..(bz + 3) {
-            w.set_id(Vec3::new(px, py, z), "wood_oak_log");
+            w.set_id(Vec3::new(px, py, z), themed_id(b.theme, b.level, "wood_oak_log"));
         }
     }
     for y in y0..=y1 {
         for x in x0..=x1 {
-            w.set_id(Vec3::new(x, y, bz + 3), "wood_oak_slab");
+            w.set_id(Vec3::new(x, y, bz + 3), themed_id(b.theme, b.level, "wood_oak_slab"));
         }
     }
     let _ = cx;
     for p in &layout.furnishings {
-        write_furnishing(w, p);
+        write_furnishing(w, p, b.theme, b.level);
     }
 }
 
@@ -1425,21 +1807,21 @@ fn render_wall_segment<W: BuildingWriter>(w: &mut W, b: &BuildingMarker) {
     for y in y0..=y1 {
         for x in x0..=x1 {
             for z in (bz - 4)..bz {
-                w.set_id(Vec3::new(x, y, z), "stonefam_cobble_block");
+                w.set_id(Vec3::new(x, y, z), themed_id(b.theme, b.level, "stonefam_cobble_block"));
             }
             for z in bz..(bz + 6) {
                 w.clear(Vec3::new(x, y, z));
             }
             for z in bz..(bz + 4) {
                 let id = if (x + y) % 5 == 0 {
-                    "stonefam_granite_block"
+                    themed_id(b.theme, b.level, "stonefam_granite_block")
                 } else {
-                    "stonefam_bricks_block"
+                    themed_id(b.theme, b.level, "stonefam_bricks_block")
                 };
                 w.set_id(Vec3::new(x, y, z), id);
             }
             if (x & 1) == 0 {
-                w.set_id(Vec3::new(x, y, bz + 4), "stonefam_bricks_wall");
+                w.set_id(Vec3::new(x, y, bz + 4), themed_id(b.theme, b.level, "stonefam_bricks_wall"));
             }
         }
     }
@@ -1453,7 +1835,7 @@ fn render_gate<W: BuildingWriter>(w: &mut W, b: &BuildingMarker) {
     for y in y0..=y1 {
         for x in x0..=x1 {
             for z in (bz - 4)..bz {
-                w.set_id(Vec3::new(x, y, z), "stonefam_cobble_block");
+                w.set_id(Vec3::new(x, y, z), themed_id(b.theme, b.level, "stonefam_cobble_block"));
             }
             for z in bz..(bz + 10) {
                 w.clear(Vec3::new(x, y, z));
@@ -1471,7 +1853,7 @@ fn render_gate<W: BuildingWriter>(w: &mut W, b: &BuildingMarker) {
                 w.set_block(Vec3::new(x, y, bz), wide_door_block(0));
                 w.set_block(Vec3::new(x, y, bz + 1), wide_door_block(0));
                 for z in (bz + 2)..(bz + 6) {
-                    w.set_id(Vec3::new(x, y, z), "stonefam_bricks_wall");
+                    w.set_id(Vec3::new(x, y, z), themed_id(b.theme, b.level, "stonefam_bricks_wall"));
                 }
                 continue;
             }
@@ -1479,14 +1861,14 @@ fn render_gate<W: BuildingWriter>(w: &mut W, b: &BuildingMarker) {
             let height = if tower { 8 } else { 7 };
             for z in bz..(bz + height) {
                 let id = if (x + y + z) % 7 == 0 && tower {
-                    "stonefam_granite_block"
+                    themed_id(b.theme, b.level, "stonefam_granite_block")
                 } else {
-                    "stonefam_bricks_block"
+                    themed_id(b.theme, b.level, "stonefam_bricks_block")
                 };
                 w.set_id(Vec3::new(x, y, z), id);
             }
             if tower && (x + y) % 2 == 0 {
-                w.set_id(Vec3::new(x, y, bz + height), "stonefam_bricks_wall");
+                w.set_id(Vec3::new(x, y, bz + height), themed_id(b.theme, b.level, "stonefam_bricks_wall"));
             }
         }
     }
@@ -1500,9 +1882,9 @@ fn render_castle_courtyard<W: BuildingWriter>(w: &mut W, b: &BuildingMarker, lay
     for y in court_y0..=y1 {
         for x in x0..=x1 {
             for z in (bz - 8)..bz {
-                w.set_id(Vec3::new(x, y, z), "stonefam_cobble_block");
+                w.set_id(Vec3::new(x, y, z), themed_id(b.theme, b.level, "stonefam_cobble_block"));
             }
-            w.set_id(Vec3::new(x, y, bz - 1), "stonefam_cobble_block");
+            w.set_id(Vec3::new(x, y, bz - 1), themed_id(b.theme, b.level, "stonefam_cobble_block"));
             for z in bz..(bz + 26) {
                 w.clear(Vec3::new(x, y, z));
             }
@@ -1513,7 +1895,7 @@ fn render_castle_courtyard<W: BuildingWriter>(w: &mut W, b: &BuildingMarker, lay
     // handled by the normal shell renderer.
     for p in &layout.furnishings {
         if p.pos.y >= court_y0 && p.pos.y <= y1 {
-            write_furnishing(w, p);
+            write_furnishing(w, p, b.theme, b.level);
         }
     }
     // Clear the courtyard gate opening and the keep doorway.
@@ -1543,6 +1925,7 @@ pub fn render_building<W: BuildingWriter>(
         b.variant,
         &b.building_id,
         theme,
+        b.level,
     );
     match b.kind {
         BuildingKind::Well => render_well(w, b),
@@ -1566,6 +1949,7 @@ pub fn render_building<W: BuildingWriter>(
                 b.variant,
                 &b.building_id,
                 theme,
+                b.level,
             );
             let mut shell = layout.shell.clone();
             shell.wall_h = keep_layout.shell.wall_h.max(10);
@@ -1582,14 +1966,14 @@ pub fn render_building<W: BuildingWriter>(
             // Keep partitions and furniture (north of courtyard).
             for p in &layout.furnishings {
                 if p.pos.y < keep_y1 + 1 && !matches!(p.furnishing, Furnishing::Wall(_)) {
-                    write_furnishing(w, p);
+                    write_furnishing(w, p, theme, b.level);
                 }
             }
             let mut wall_layout = layout.clone();
             wall_layout.furnishings.retain(|p| matches!(p.furnishing, Furnishing::Wall(_)));
             for p in &wall_layout.furnishings {
                 if p.pos.y < keep_y1 {
-                    write_furnishing(w, p);
+                    write_furnishing(w, p, theme, b.level);
                 }
             }
             let _ = (x0, keep_layout);
@@ -1598,7 +1982,7 @@ pub fn render_building<W: BuildingWriter>(
         _ => {
             render_shell(w, &layout.shell, b, None);
             for p in &layout.furnishings {
-                write_furnishing(w, p);
+                write_furnishing(w, p, theme, b.level);
             }
         }
     }
@@ -1664,6 +2048,7 @@ struct Placer {
     occupied: Vec<(Vec2<i32>, i32, i32)>,
     markers: Vec<BuildingMarker>,
     next_index: usize,
+    settlement: SettlementKind,
 }
 
 impl Placer {
@@ -1677,6 +2062,7 @@ impl Placer {
         place_key: String,
         theme: BuildingTheme,
         realm: RealmStyle,
+        settlement: SettlementKind,
     ) -> Self {
         Self {
             center,
@@ -1687,10 +2073,40 @@ impl Placer {
             place_key,
             theme,
             realm,
+            settlement,
             occupied: Vec::new(),
             markers: Vec::new(),
             next_index: 0,
         }
+    }
+
+    /// Pick a building level for the settlement kind. Villages stay low, towns
+    /// mix, cities and capitals get the highest levels.
+    fn level_for(&self, kind: BuildingKind, variant: u8, index: usize) -> u8 {
+        let civic = matches!(
+            kind,
+            BuildingKind::TownHall
+                | BuildingKind::Chapel
+                | BuildingKind::Manor
+                | BuildingKind::CastleKeep
+                | BuildingKind::Watchtower
+        );
+        let roll = (mix(self.place_id.len() as u32 ^ (variant as u32) << 8, index as u32) % 5) as u8;
+        let level = match self.settlement {
+            SettlementKind::Village => {
+                if civic || kind == BuildingKind::Storehouse { 2 } else if roll == 4 { 2 } else { 1 }
+            }
+            SettlementKind::Town => {
+                if civic { 3 } else { 1 + roll.min(2) }
+            }
+            SettlementKind::City => {
+                if civic { 4 } else { 2 + roll.min(2) }
+            }
+            SettlementKind::Capital => {
+                if civic { 5 } else { 3 + roll.min(2) }
+            }
+        };
+        level.clamp(1, 5)
     }
 
     fn reserve(&mut self, offset: Vec2<i32>, hw: i32, hd: i32) {
@@ -1704,7 +2120,9 @@ impl Placer {
         variant: u8,
         ignore_street: bool,
     ) -> bool {
-        let size = kind.default_size();
+        let idx = self.next_index;
+        let level = self.level_for(kind, variant, idx);
+        let size = kind.size_for_level(level);
         let c = self.center + offset;
         let hw = size.x / 2;
         let hd = size.y / 2;
@@ -1724,7 +2142,6 @@ impl Placer {
             return false;
         }
         let door_south = offset.y <= 0;
-        let idx = self.next_index;
         let marker = make_marker(
             &self.place_id,
             &self.place_key,
@@ -1737,6 +2154,7 @@ impl Placer {
             self.theme,
             self.realm,
             &self.place_id,
+            level,
         );
         self.occupied.push((c, hw, hd));
         self.markers.push(marker);
@@ -1760,8 +2178,14 @@ impl Placer {
     }
 
     fn add_wall_marker(&mut self, kind: BuildingKind, offset: Vec2<i32>, door_south: bool) {
-        let size = kind.default_size();
         let idx = self.next_index;
+        let level = match self.settlement {
+            SettlementKind::Capital => 5,
+            SettlementKind::City => 4,
+            SettlementKind::Town => 3,
+            SettlementKind::Village => 2,
+        };
+        let size = kind.size_for_level(level);
         let marker = make_marker(
             &self.place_id,
             &self.place_key,
@@ -1774,9 +2198,19 @@ impl Placer {
             self.theme,
             self.realm,
             &self.place_id,
+            level,
         );
         self.markers.push(marker);
         self.next_index += 1;
+    }
+}
+
+fn self_gate_level(kind: SettlementKind) -> u8 {
+    match kind {
+        SettlementKind::Capital => 5,
+        SettlementKind::City => 4,
+        SettlementKind::Town => 3,
+        SettlementKind::Village => 2,
     }
 }
 
@@ -1830,7 +2264,7 @@ pub fn plan_settlement(
     let place_id = place_key.to_string();
     match kind {
         SettlementKind::Village => {
-            let mut p = Placer::new(center, base_z, radius, 1, place_id, place_key.to_string(), theme, realm);
+            let mut p = Placer::new(center, base_z, radius, 1, place_id, place_key.to_string(), theme, realm, SettlementKind::Village);
             // Well and two market stalls around the cross roads.
             p.try_place(BuildingKind::Well, Vec2::new(0, 0), 0, true);
             p.try_place(BuildingKind::MarketStall, Vec2::new(-9, -5), 0, true);
@@ -1866,7 +2300,7 @@ pub fn plan_settlement(
             p.markers
         }
         SettlementKind::Town => {
-            let mut p = Placer::new(center, base_z, radius, 2, place_id, place_key.to_string(), theme, realm);
+            let mut p = Placer::new(center, base_z, radius, 2, place_id, place_key.to_string(), theme, realm, SettlementKind::Town);
             p.try_place(BuildingKind::Well, Vec2::new(0, 0), 0, true);
             for (o, v) in [
                 (Vec2::new(-6, -6), 0),
@@ -1904,7 +2338,7 @@ pub fn plan_settlement(
         }
         SettlementKind::City | SettlementKind::Capital => {
             let capital = kind == SettlementKind::Capital;
-            let mut p = Placer::new(center, base_z, radius, 2, place_id, place_key.to_string(), theme, realm);
+            let mut p = Placer::new(center, base_z, radius, 2, place_id, place_key.to_string(), theme, realm, kind);
             let wall_half = if capital { 96 } else { 88 };
             let market_half = if capital { 20 } else { 15 };
             p.try_place(BuildingKind::Well, Vec2::new(0, 0), 0, true);
@@ -1992,6 +2426,7 @@ pub fn plan_settlement(
                 theme,
                 realm,
                 &p.place_id,
+                self_gate_level(kind),
             );
             gate.door = Some(Vec3::new(center.x, center.y + gx, base_z));
             p.markers.push(gate);

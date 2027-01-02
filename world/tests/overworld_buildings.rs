@@ -12,8 +12,8 @@ use common::{
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 use veloren_world::layer::buildings::{
-    BuildingKind, BuildingMarker, BuildingTheme, BuildingWriter, SettlementKind, plan_settlement,
-    render_building,
+    BuildingKind, BuildingMarker, BuildingTheme, BuildingWriter, SettlementKind, make_marker,
+    plan_settlement, render_building,
 };
 use vek::{Vec2, Vec3};
 
@@ -65,11 +65,20 @@ impl MapWriter {
 
 impl BuildingWriter for MapWriter {
     fn set_id(&mut self, pos: Vec3<i32>, id: &'static str) {
-        let def = block_by_id(id).unwrap_or_else(|| panic!("unknown library block id {id}"));
+        let block = if id.starts_with("hw_bld_") {
+            let def = common::realm_buildings::building_block_def(id)
+                .unwrap_or_else(|| panic!("unknown Hearthwake building block id {id}"));
+            common::realm_buildings::block_from_def(def)
+        } else if let Some(def) = common::realm_hearthwake::block_by_id(id) {
+            common::realm_blocks::block_from_def(def)
+        } else {
+            let def = block_by_id(id).unwrap_or_else(|| panic!("unknown library block id {id}"));
+            block_from_def(def)
+        };
         self.cells.insert(
             pos,
             Cell {
-                block: block_from_def(def),
+                block,
                 id: Some(id),
             },
         );
@@ -105,12 +114,17 @@ impl BuildingWriter for MapWriter {
 }
 
 fn is_roof_id(id: &str) -> bool {
+    if id.starts_with("hw_bld_l") && (id.ends_with("_roof") || id.ends_with("_roof_alt") || id.ends_with("_ridge") || id.ends_with("_stain")) {
+        return true;
+    }
     matches!(
         id,
         "roof_ridge_tile"
             | "roof_ridge_slate"
             | "roof_ridge_dark"
             | "roof_ridge_copper"
+            | "roof_tiles"
+            | "thatch"
             | "chimney_stone"
             | "chimney_brick"
     )
@@ -510,5 +524,194 @@ fn small_town_has_every_core_building_on_flat_ground() {
             "{} door is not enterable",
             marker.kind.label()
         );
+    }
+}
+
+
+#[test]
+fn every_type_builds_at_every_level_with_better_materials_and_recorded_level() {
+    for kind in BuildingKind::ALL {
+        let mut prev_size = Vec2::new(0, 0);
+        let mut prev_roof: Option<&'static str> = None;
+        for level in 1..=5u8 {
+            let marker = make_marker(
+                "place",
+                "place-key",
+                kind,
+                Vec2::new(0, 0),
+                40,
+                true,
+                (level - 1) % 2,
+                0,
+                BuildingTheme::Overworld,
+                RealmStyle::Greenwood,
+                "Testholm",
+                level,
+            );
+            assert_eq!(marker.level, level, "{} level not recorded", kind.label());
+            assert_eq!(
+                marker.size,
+                kind.size_for_level(level),
+                "{} level {level} size mismatch",
+                kind.label()
+            );
+            assert!(marker.size.x >= prev_size.x && marker.size.y >= prev_size.y);
+            prev_size = marker.size;
+            let mut w = MapWriter::default();
+            render_building(&mut w, &marker, marker.theme);
+            check_door_and_access(kind, &marker, &w);
+            check_furnishings(kind, &marker, &w);
+            check_nothing_floats(kind, &marker, &w);
+            check_roof_closed(kind, &marker, &w);
+            let roof = if kind == BuildingKind::Cottage {
+                let (x0, x1, y0, y1) = marker.footprint();
+                let bz = marker.base_z;
+                (y0..=y1)
+                    .flat_map(|y| (x0..=x1).map(move |x| (x, y)))
+                    .find_map(|(x, y)| {
+                        (bz + 1..bz + 40)
+                            .rev()
+                            .find_map(|z| w.id_at(Vec3::new(x, y, z)))
+                    })
+            } else {
+                None
+            };
+            if let Some(top) = roof {
+                if level == 1 {
+                    assert_eq!(top, "thatch", "level 1 cottage roof is not thatch");
+                }
+                if level == 5 {
+                    assert_eq!(top, "roof_ridge_slate", "level 5 cottage roof is not slate");
+                }
+                if let Some(prev) = prev_roof {
+                    assert_ne!(prev, top, "roof material did not change at level {level}");
+                }
+                prev_roof = Some(top);
+            }
+        }
+        assert!(
+            kind.size_for_level(5).x >= kind.size_for_level(1).x
+                && kind.size_for_level(5).y >= kind.size_for_level(1).y,
+            "{} level 5 is smaller than level 1",
+            kind.label()
+        );
+        let l1 = BuildingTheme::Overworld.palette_for_level(1);
+        let l5 = BuildingTheme::Overworld.palette_for_level(5);
+        assert_ne!(l1.wall_wood, l5.wall_wood, "wall material did not improve");
+        assert_ne!(l1.roof_tile, l5.roof_tile, "roof material did not improve");
+    }
+    let mut counts = Vec::new();
+    for level in [1u8, 5] {
+        let marker = make_marker(
+            "place", "place-key", BuildingKind::Cottage, Vec2::new(0, 0), 40, true, 0, 0,
+            BuildingTheme::Overworld, RealmStyle::Greenwood, "Testholm", level,
+        );
+        let mut w = MapWriter::default();
+        render_building(&mut w, &marker, marker.theme);
+        counts.push(w.cells.len());
+    }
+    assert!(counts[1] > counts[0], "level 5 cottage has no extra furnishing: {counts:?}");
+}
+
+#[test]
+fn city_and_capital_buildings_are_higher_level_than_towns() {
+    let plan = |kind: SettlementKind, radius: i32, seed: u32| {
+        plan_settlement(
+            kind,
+            Vec2::new(0, 0),
+            radius,
+            32,
+            1,
+            seed,
+            "Levelholm",
+            &format!("level-{kind:?}-{seed}"),
+            BuildingTheme::Overworld,
+            RealmStyle::Greenwood,
+        )
+    };
+    let avg = |m: &[BuildingMarker]| {
+        m.iter().map(|b| b.level as u32).sum::<u32>() as f32 / m.len().max(1) as f32
+    };
+    let village = plan(SettlementKind::Village, 32, 5);
+    let town = plan(SettlementKind::Town, 70, 5);
+    let city = plan(SettlementKind::City, 96, 5);
+    let capital = plan(SettlementKind::Capital, 110, 5);
+    for markers in [&village, &town, &city, &capital] {
+        assert!(!markers.is_empty());
+        assert!(markers.iter().all(|b| (1..=5).contains(&b.level)));
+    }
+    assert!(avg(&city) > avg(&town), "city levels {:?} vs town {:?}", avg(&city), avg(&town));
+    assert!(avg(&capital) > avg(&village), "capital levels {:?} vs village {:?}", avg(&capital), avg(&village));
+    assert!(capital.iter().any(|b| b.level >= 4));
+    assert!(city.iter().any(|b| b.level >= 3));
+    assert!(village.iter().all(|b| b.level <= 2));
+}
+
+#[test]
+fn hearthwake_town_uses_realm_palette_and_art() {
+    assert!(
+        common::realm_buildings::art_errors().is_empty(),
+        "Hearthwake building art errors: {:?}",
+        common::realm_buildings::art_errors()
+    );
+    let markers = plan_settlement(
+        SettlementKind::Town,
+        Vec2::new(0, 0),
+        70,
+        32,
+        1,
+        9,
+        "Emberholm",
+        "town-emberholm",
+        BuildingTheme::Hearthwake,
+        RealmStyle::Hearthwake,
+    );
+    assert!(!markers.is_empty(), "Hearthwake town has no buildings");
+    let mut used_building_blocks = HashSet::new();
+    for marker in &markers {
+        assert_eq!(marker.theme, BuildingTheme::Hearthwake);
+        let mut w = MapWriter::default();
+        render_building(&mut w, &marker, marker.theme);
+        check_door_and_access(marker.kind, marker, &w);
+        check_nothing_floats(marker.kind, marker, &w);
+        check_roof_closed(marker.kind, marker, &w);
+        for (pos, cell) in &w.cells {
+            if let Some(id) = cell.id {
+                assert!(
+                    id.starts_with("hw_"),
+                    "{} in Hearthwake town uses non-realm block {id} at {pos:?}",
+                    marker.kind.label()
+                );
+                let in_building = common::realm_buildings::building_block_def(id).is_some();
+                let in_realm = common::realm_blocks::is_realm_building_block("hearthwake_reach", id)
+                    || common::realm_hearthwake::block_by_id(id).is_some();
+                assert!(
+                    in_building || in_realm,
+                    "Hearthwake town block {id} is not in the realm palette"
+                );
+                if in_building {
+                    used_building_blocks.insert(id);
+                    let def = common::realm_buildings::building_block_def(id).unwrap();
+                    for spec in common::realm_buildings::building_block_texture_specs(def) {
+                        let rel = spec.replace('.', "/") + ".png";
+                        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                            .join("../assets")
+                            .join(rel);
+                        assert!(path.exists(), "missing art {spec} for {id} at {path:?}");
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        !used_building_blocks.is_empty(),
+        "Hearthwake town never used the Hearthwake building block set"
+    );
+    for level in 1..=5u8 {
+        let p = BuildingTheme::Hearthwake.palette_for_level(level);
+        assert!(p.wall_wood.starts_with(&format!("hw_bld_l{level}_")));
+        assert!(p.roof_tile.starts_with(&format!("hw_bld_l{level}_")));
+        assert!(common::realm_buildings::building_block_def(p.wall_wood).is_some());
+        assert!(common::realm_buildings::building_block_def(p.roof_tile).is_some());
     }
 }

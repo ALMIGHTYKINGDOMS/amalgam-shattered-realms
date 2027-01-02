@@ -220,6 +220,20 @@ impl Place {
             layout: self.layout,
             facing: self.facing,
             realm: RealmStyle::from_seed(realm_seed),
+            buildings: self
+                .buildings
+                .iter()
+                .map(|b| common::building_use::BuildingUse {
+                    building_id: b.building_id.clone(),
+                    kind: format!("{:?}", b.kind),
+                    home_id: b.home_id.clone(),
+                    shop_id: b.shop_id.clone(),
+                    household: Some(b.owner_household_id.clone()),
+                    sleep_spots: b.sleep_spots.iter().map(|p| [p.x, p.y, p.z]).collect(),
+                    stock_spots: b.stock_spots.iter().map(|p| [p.x, p.y, p.z]).collect(),
+                    work_spots: b.work_spots.iter().map(|p| [p.x, p.y, p.z]).collect(),
+                })
+                .collect(),
         }
     }
 }
@@ -470,6 +484,17 @@ fn library_map() -> &'static HashMap<&'static str, Block> {
 }
 
 pub(crate) fn lib_block(id: &'static str) -> Block {
+    // Hearthwake realm building blocks and existing realm blocks resolve by id.
+    if id.starts_with("hw_bld_") {
+        if let Some(def) = common::realm_buildings::building_block_def(id) {
+            return common::realm_buildings::block_from_def(def);
+        }
+    }
+    if id.starts_with("hw_") {
+        if let Some(def) = common::realm_hearthwake::block_by_id(id) {
+            return common::realm_blocks::block_from_def(def);
+        }
+    }
     match id {
         // Existing natural blocks are real library ids; give them the natural
         // block kind and color the terrain uses.
@@ -734,7 +759,7 @@ pub fn plan_overworld_places(
                 let layout = (index % 3) as u8;
                 let place_key = format!("{}-{}", kind.id(), name.to_lowercase());
                 let realm = RealmStyle::from_seed(seed ^ id_seed(&name));
-                let theme = BuildingTheme::Overworld;
+                let theme = BuildingTheme::for_realm(realm);
                 let buildings = SettlementKind::from_label(kind.id())
                     .map(|settlement| {
                         plan_settlement(

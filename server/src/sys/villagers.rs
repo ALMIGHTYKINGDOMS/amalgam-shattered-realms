@@ -397,8 +397,10 @@ fn build_inventory(villager: &Villager, body: &Body, time: &Time) -> Inventory {
     };
     if villager.trades() {
         add(COIN_ITEM, 600);
+        // Stock comes from the shop's stock spots (multiplier from markers).
+        let mult = villager.stock_multiplier.max(1);
         for offer in villager.goods() {
-            add(offer.item, offer.stock);
+            add(offer.item, offer.stock.saturating_mul(mult));
         }
     }
     inventory
@@ -615,7 +617,16 @@ impl<'a> System<'a> for Sys {
             }
 
             let target = match villager.activity(hour) {
-                Activity::Work => work_patrol_pos(villager, time.0),
+                Activity::Work => {
+                    // Shopkeepers, smiths, bakers and innkeepers stand at
+                    // their counter, forge, oven or bar; guards and outdoor
+                    // workers patrol around their work spot.
+                    if villager.job.work_loop_radius() <= 1.4 {
+                        villager.work
+                    } else {
+                        work_patrol_pos(villager, time.0)
+                    }
+                }
                 Activity::Home | Activity::Social => villager.home,
             };
             let flat_dist_sq = (target - pos).xy().magnitude_squared();

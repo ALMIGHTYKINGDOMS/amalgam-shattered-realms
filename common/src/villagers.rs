@@ -664,6 +664,7 @@ pub fn hearthwake_place_infos<F: Fn(Vec2<i32>) -> i32>(base_z: F) -> Vec<PlaceIn
                 layout,
                 facing: Vec2::new(1, 0),
                 realm: RealmStyle::Hearthwake,
+                buildings: Vec::new(),
             }
         })
         .collect()
@@ -681,6 +682,9 @@ pub struct PlaceInfo {
     pub layout: u8,
     pub facing: Vec2<i32>,
     pub realm: RealmStyle,
+    /// Building markers and their beds, stock spots and work spots.
+    #[serde(default)]
+    pub buildings: Vec<crate::building_use::BuildingUse>,
 }
 
 impl PlaceInfo {
@@ -755,7 +759,12 @@ pub struct Villager {
     /// Last world position when the villager was near a player, saved to disk.
     #[serde(default)]
     pub last_pos: Option<Vec3<f32>>,
+    /// Shop stock multiplier taken from the shop's stock spot count.
+    #[serde(default = "default_stock_multiplier")]
+    pub stock_multiplier: u32,
 }
+
+fn default_stock_multiplier() -> u32 { 1 }
 
 impl Villager {
     pub fn target_pos(&self, hour: f32) -> Vec3<f32> {
@@ -1150,9 +1159,14 @@ pub fn plan_residents(info: &PlaceInfo) -> Vec<Villager> {
                     (home_off.y as f32 * max_home / dist).round() as i32,
                 );
             }
-            let home = info.voxel(home_off);
+            let job_key = format!("{job:?}");
+            // Use building markers when present: home is a bed spot and work
+            // is the matching shop counter, smithy forge, tavern bar, etc.
+            let home = crate::building_use::home_for(&info.buildings, i)
+                .unwrap_or_else(|| info.voxel(home_off));
             let work_off = work_offset(info, job, i);
-            let mut work = info.voxel(work_off);
+            let mut work = crate::building_use::work_for(&info.buildings, &job_key, i)
+                .unwrap_or_else(|| info.voxel(work_off));
             if work == home {
                 let alt = work_off + Vec2::new(1, 1);
                 work = info.voxel(alt);
@@ -1160,6 +1174,8 @@ pub fn plan_residents(info: &PlaceInfo) -> Vec<Villager> {
                     work = info.voxel(work_off + Vec2::new(-1, 1));
                 }
             }
+            let stock_multiplier =
+                crate::building_use::stock_multiplier(&info.buildings, &job_key, i);
             let (first_pool, last_pool) = if realm == RealmStyle::Hearthwake {
                 (HEARTHWAKE_FIRST_NAMES, HEARTHWAKE_LAST_NAMES)
             } else {
@@ -1216,6 +1232,7 @@ pub fn plan_residents(info: &PlaceInfo) -> Vec<Villager> {
                 realm,
                 alive: true,
                 last_pos: None,
+                stock_multiplier,
             }
         })
         .collect()
@@ -1317,6 +1334,7 @@ mod tests {
             layout,
             facing: Vec2::new(1, 0),
             realm: RealmStyle::from_seed(layout as u32),
+            buildings: Vec::new(),
         }
     }
 
@@ -1633,4 +1651,56 @@ mod tests {
         assert!(VillagerJob::Hearthkeeper.buys_cooked_meals());
         assert!(!VillagerJob::Guard.buys_cooked_meals());
     }
+    #[test]
+    fn building_markers_drive_bed_work_and_shop_stock() {
+        use crate::building_use::BuildingUse;
+        let mut info = place(PlaceKind::Town, 1, Vec2::new(0, 0));
+        let b = |id: &str, kind: &str, home: Option<&str>, shop: Option<&str>, sleep: Vec<[i32; 3]>, stock: Vec<[i32; 3]>, work: Vec<[i32; 3]>| BuildingUse {
+            building_id: id.to_string(),
+            kind: kind.to_string(),
+            home_id: home.map(str::to_string),
+            shop_id: shop.map(str::to_string),
+            household: None,
+            sleep_spots: sleep,
+            stock_spots: stock,
+            work_spots: work,
+        };
+        info.buildings = vec![
+            b("home-00", "Cottage", Some("home-00"), None, vec![[4, 4, 40]], vec![], vec![]),
+            b("shop-00", "Shop", None, Some("shop-00"), vec![], vec![[10, 10, 40], [9, 10, 40]], vec![[10, 10, 40]]),
+            b("smithy-00", "Smithy", None, None, vec![], vec![], vec![[20, 20, 40]]),
+            b("tavern-00", "Tavern", None, None, vec![], vec![[30, 30, 40]], vec![[30, 30, 40]]),
+        ];
+        let people = plan_residents(&info);
+        assert!(!people.is_empty());
+        let mut saw_merchant = false;
+        let mut saw_smith = false;
+        let mut saw_innkeeper = false;
+        for v in &people {
+            // Every villager sleeps in the cottage bed at night.
+            assert_eq!(v.home, Vec3::new(4.5, 4.5, 40.0));
+            assert_eq!(v.activity(23.0), Activity::Home);
+            assert_eq!(v.target_pos(23.0), v.home);
+            assert_eq!(v.activity(12.0), Activity::Work);
+            assert_eq!(v.target_pos(12.0), v.work);
+            match v.job {
+                VillagerJob::Merchant => {
+                    saw_merchant = true;
+                    assert_eq!(v.work, Vec3::new(11.5, 10.5, 40.0));
+                    assert_eq!(v.stock_multiplier, 2);
+                }
+                VillagerJob::Blacksmith => {
+                    saw_smith = true;
+                    assert_eq!(v.work, Vec3::new(21.5, 20.5, 40.0));
+                }
+                VillagerJob::Innkeeper => {
+                    saw_innkeeper = true;
+                    assert_eq!(v.work, Vec3::new(31.5, 30.5, 40.0));
+                }
+                _ => {}
+            }
+        }
+        assert!(saw_merchant || saw_smith || saw_innkeeper, "town has no shop/smith/tavern worker");
+    }
+
 }

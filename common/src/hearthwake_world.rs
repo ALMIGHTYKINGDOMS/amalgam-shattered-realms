@@ -877,6 +877,9 @@ pub enum HearthTerrainLayer {
 /// A named Hearthwake block by its realm block id. Falls back to the realm's
 /// soil block so realm generation never places an overworld block.
 pub fn hearthwake_named_block(id: &str) -> Block {
+    if let Some(def) = crate::realm_buildings::building_block_by_id("hearthwake_reach", id) {
+        return crate::realm_buildings::block_from_def(def);
+    }
     let def = realm_hearthwake::block_by_id(id)
         .or_else(|| realm_hearthwake::block_by_id("hw_soil_block_raw"))
         .expect("Hearthwake realm block content");

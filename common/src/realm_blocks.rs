@@ -226,6 +226,26 @@ pub fn block_by_id_in(realm_id: &str, id: &str) -> Option<&'static RealmBlockDef
         .find(|block| block.id == id)
 }
 
+/// The realm's building block set (walls, roofs, floors, beams, doors,
+/// windows, stains and trim with per-face PBR art).
+pub fn building_blocks(realm_id: &str) -> Option<&'static [crate::realm_buildings::RealmBuildingBlockDef]> {
+    crate::realm_buildings::realm_buildings(realm_id).map(|set| set.blocks.as_slice())
+}
+
+/// Look up one realm building block, bound in the realm block list.
+pub fn building_block_by_id(
+    realm_id: &str,
+    id: &str,
+) -> Option<&'static crate::realm_buildings::RealmBuildingBlockDef> {
+    crate::realm_buildings::building_block_by_id(realm_id, id)
+}
+
+/// True when `id` is a building block of the realm (building set first, then
+/// the realm material grid).
+pub fn is_realm_building_block(realm_id: &str, id: &str) -> bool {
+    building_block_by_id(realm_id, id).is_some() || block_by_id_in(realm_id, id).is_some()
+}
+
 pub fn crop_by_id_in(realm_id: &str, id: &str) -> Option<&'static RealmCropDef> {
     realm_content(realm_id)?
         .crops
@@ -283,6 +303,20 @@ fn block_registry() -> &'static hashbrown::HashMap<u32, BlockRuntime> {
                         glows: def.glows,
                     },
                 );
+            }
+            if let Some(building_blocks) = building_blocks(realm.id) {
+                for def in building_blocks {
+                    let item_id: &'static str =
+                        Box::leak(block_item_id(realm.id, &def.id).into_boxed_str());
+                    map.insert(
+                        color_key(def.color),
+                        BlockRuntime {
+                            item_id,
+                            realm_id: realm.id,
+                            glows: false,
+                        },
+                    );
+                }
             }
         }
         map
