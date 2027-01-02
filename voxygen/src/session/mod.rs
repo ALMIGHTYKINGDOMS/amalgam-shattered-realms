@@ -137,6 +137,10 @@ pub struct SessionState {
     seamforge_burst: Option<Vec3<f32>>,
     last_storage_look: Option<Vec3<i32>>,
     voice: crate::voice::VoiceManager,
+    #[cfg(target_os = "android")]
+    touch_overlay: crate::touch::TouchOverlay,
+    #[cfg(target_os = "android")]
+    touch_visual: crate::touch::TouchVisual,
 }
 
 /// Represents an active game session (i.e., the one being played).
@@ -182,6 +186,11 @@ impl SessionState {
             }
         }
         let hud = Hud::new(global_state, persisted_state, &client.borrow());
+        #[cfg(target_os = "android")]
+        let touch_visual = global_state.window.touch_visual();
+        #[cfg(target_os = "android")]
+        let touch_overlay =
+            crate::touch::TouchOverlay::new(global_state.window.renderer_mut(), &touch_visual);
         let walk_forward_dir = scene.camera().forward_xy();
         let walk_right_dir = scene.camera().right_xy();
 
@@ -220,6 +229,10 @@ impl SessionState {
             seamforge_burst: None,
             last_storage_look: None,
             voice: crate::voice::VoiceManager::new(),
+            #[cfg(target_os = "android")]
+            touch_overlay,
+            #[cfg(target_os = "android")]
+            touch_visual,
         }
     }
 
@@ -642,6 +655,26 @@ impl SessionState {
 }
 
 impl PlayState for SessionState {
+    #[cfg(target_os = "android")]
+    fn android_suspend(&mut self, global_state: &mut GlobalState) -> bool {
+        let was_singleplayer = global_state.singleplayer.is_running();
+        // Ask the server to leave the game so the character is persisted.
+        self.client.borrow_mut().logout();
+        global_state.audio.stop_all_music();
+        global_state.audio.stop_all_ambience();
+        global_state.audio.stop_all_sfx();
+        if was_singleplayer {
+            // The embedded server ticks on its own thread at 30 TPS. Give it time
+            // to handle the disconnect and save the character and world before the
+            // state (and server) are dropped.
+            let start = std::time::Instant::now();
+            while start.elapsed() < std::time::Duration::from_millis(1200) {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+        was_singleplayer
+    }
+
     fn enter(&mut self, global_state: &mut GlobalState, _: Direction) {
         // Trap the cursor.
         global_state.window.grab_cursor(true);
@@ -1800,6 +1833,12 @@ impl PlayState for SessionState {
                             );
                         },
                     },
+                    #[cfg(target_os = "android")]
+                    Event::TouchState(visual) => {
+                        self.touch_visual = visual;
+                        self.touch_overlay
+                            .update(global_state.window.renderer_mut(), &self.touch_visual);
+                    },
 
                     // TODO: Localise
                     Event::ScreenshotMessage(screenshot_msg) => self
@@ -2926,6 +2965,8 @@ impl PlayState for SessionState {
             // Draw the UI to the screen
             if let Some(mut ui_drawer) = third_pass.draw_ui() {
                 self.hud.render(&mut ui_drawer);
+                #[cfg(target_os = "android")]
+                self.touch_overlay.render(&mut ui_drawer);
             }; // Note: this semicolon is needed for the third_pass borrow to be
             // dropped before it's lifetime ends
         }

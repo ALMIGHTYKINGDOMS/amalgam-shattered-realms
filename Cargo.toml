@@ -139,6 +139,12 @@ debug = "line-tables-only"
 inherits = 'release'
 lto = "thin"
 
+# Faster, smaller Android native library: no LTO, symbols stripped.
+[profile.android-release]
+inherits = 'release'
+lto = false
+strip = "symbols"
+
 # used for cargo bench
 [profile.bench]
 opt-level = 2

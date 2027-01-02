@@ -45,6 +45,9 @@ pub struct App {
     args: crate::cli::Args,
     tokio_runtime: Arc<Runtime>,
     running: Option<Running>,
+    /// Android: the app was suspended in a singleplayer session; restart it on resume.
+    #[cfg(target_os = "android")]
+    resume_singleplayer: bool,
 }
 
 impl App {
@@ -60,6 +63,8 @@ impl App {
             args,
             tokio_runtime,
             running: None,
+            #[cfg(target_os = "android")]
+            resume_singleplayer: false,
         }
     }
 
@@ -194,6 +199,22 @@ impl App {
             debug!(?current_state, "Started game with state");
         }
 
+        // Android: reload the saved singleplayer world after a pause.
+        #[cfg(target_os = "android")]
+        if self.resume_singleplayer {
+            self.resume_singleplayer = false;
+            info!("Resuming singleplayer world after suspend");
+            let GlobalState {
+                singleplayer,
+                tokio_runtime,
+                settings,
+                i18n,
+                ..
+            } = &mut running.global_state;
+            *singleplayer = crate::singleplayer::SingleplayerState::init();
+            singleplayer.run(tokio_runtime, &settings.language.selected_language, i18n);
+        }
+
         Some(running)
     }
 
@@ -232,11 +253,25 @@ impl ApplicationHandler for App {
         // wgpu surface). On Android the render surface must be released before
         // this callback returns.
         if let Some(running) = self.running.take() {
+            #[cfg_attr(not(target_os = "android"), allow(unused_mut))]
             let Running {
-                global_state,
-                states,
+                mut global_state,
+                mut states,
                 ..
             } = running;
+            #[cfg(target_os = "android")]
+            {
+                // Save the singleplayer world/character and note if we should
+                // reload it on resume.
+                let resume = states
+                    .last_mut()
+                    .is_some_and(|state| state.android_suspend(&mut global_state));
+                self.resume_singleplayer = resume;
+                // Mute everything before audio is released on suspend.
+                global_state.audio.set_master_volume(0.0);
+            }
+            #[cfg(not(target_os = "android"))]
+            let _ = &mut states;
             drop(states);
             drop(global_state);
         }
@@ -297,30 +332,12 @@ impl ApplicationHandler for App {
         }
 
         if let WindowEvent::Focused(focused) = &event {
-            running
-                .global_state
-                .audio
-                .set_master_volume(if *focused {
-                    running
-                        .global_state
-                        .settings
-                        .audio
-                        .master_volume
-                        .get_checked()
-                } else {
-                    running
-                        .global_state
-                        .settings
-                        .audio
-                        .inactive_master_volume_perc
-                        .get_checked()
-                        * running
-                            .global_state
-                            .settings
-                            .audio
-                            .master_volume
-                            .get_checked()
-                });
+            set_audio_active(&mut running.global_state, *focused);
+        }
+        #[cfg(target_os = "android")]
+        if let WindowEvent::Occluded(occluded) = &event {
+            // Screen off or covered by another activity: mute until visible again.
+            set_audio_active(&mut running.global_state, !*occluded);
         }
 
         let global_state = &mut running.global_state;
@@ -364,6 +381,18 @@ impl ApplicationHandler for App {
         self.save_state();
         self.running = None;
     }
+}
+
+/// Set the master volume for the focused/visible or interrupted state.
+fn set_audio_active(global_state: &mut GlobalState, active: bool) {
+    let audio = &global_state.settings.audio;
+    let master = audio.master_volume.get_checked();
+    let volume = if active {
+        master
+    } else {
+        audio.inactive_master_volume_perc.get_checked() * master
+    };
+    global_state.audio.set_master_volume(volume);
 }
 
 fn handle_main_events_cleared(running: &mut Running, event_loop: &ActiveEventLoop) {

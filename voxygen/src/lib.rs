@@ -12,6 +12,8 @@
 #[macro_use]
 pub mod ui;
 pub mod app;
+#[cfg(target_os = "android")]
+pub mod touch;
 pub mod audio;
 pub mod cli;
 pub mod cmd;
@@ -165,4 +167,9 @@ pub trait PlayState {
 
     /// Determines whether egui will be rendered for this play state
     fn egui_enabled(&self) -> bool;
+
+    /// Called on Android before the render surface is released. Returns true
+    /// if the singleplayer world was running and should be resumed on resume.
+    #[cfg(target_os = "android")]
+    fn android_suspend(&mut self, _global_state: &mut GlobalState) -> bool { false }
 }

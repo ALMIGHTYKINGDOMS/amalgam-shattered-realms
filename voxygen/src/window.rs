@@ -119,6 +119,9 @@ pub enum Event {
     AnalogGameInput(AnalogGameInput),
     /// We tried to save a screenshot
     ScreenshotMessage(String),
+    /// Android on-screen touch controls changed state
+    #[cfg(target_os = "android")]
+    TouchState(crate::touch::TouchVisual),
 }
 
 pub type MouseButton = winit::event::MouseButton;
@@ -254,6 +257,9 @@ pub struct Window {
     // saved to file, so initialized here
     pub gamelayer_mod1: bool,
     pub gamelayer_mod2: bool,
+    // On-screen touch controls (Android only)
+    #[cfg(target_os = "android")]
+    touch: crate::touch::TouchInput,
 }
 
 impl Window {
@@ -332,6 +338,8 @@ impl Window {
         ) = channel::unbounded::<String>();
 
         let scale_factor = window.scale_factor();
+        #[cfg(target_os = "android")]
+        let touch_window_size = window.inner_size();
 
         #[cfg_attr(target_os = "android", allow(unused_mut))]
         let mut this = Self {
@@ -366,6 +374,11 @@ impl Window {
             toggle_fullscreen: false,
             gamelayer_mod1: true,
             gamelayer_mod2: false,
+            #[cfg(target_os = "android")]
+            touch: crate::touch::TouchInput::new(Vec2::new(
+                touch_window_size.width,
+                touch_window_size.height,
+            )),
         };
 
         // On Android the activity already owns the display mode; fullscreen requests
@@ -905,12 +918,72 @@ impl Window {
                         * DIFFERENCE_FROM_DEVICE_EVENT_ON_X11
                 }))
             },
+            #[cfg(target_os = "android")]
+            WindowEvent::Touch(touch) => {
+                let size = self.window.inner_size();
+                let result = self.touch.handle_touch(
+                    touch,
+                    Vec2::new(size.width, size.height),
+                    self.cursor_grabbed,
+                    self.pan_sensitivity,
+                );
+                self.events.extend(result.events);
+                for action in result.synth_mouse {
+                    self.inject_synthetic_mouse(action);
+                }
+            },
             _ => {},
         }
     }
 
+    /// Android: turn touch-control visuals into a synthetic left mouse press/release
+    /// so menus and HUD widgets can be tapped.
+    #[cfg(target_os = "android")]
+    fn inject_synthetic_mouse(&mut self, action: crate::touch::SynthMouse) {
+        use winit::event::{DeviceId, ElementState, WindowEvent};
+        let event = match action {
+            crate::touch::SynthMouse::Move(pos) => WindowEvent::CursorMoved {
+                device_id: DeviceId::dummy(),
+                position: winit::dpi::PhysicalPosition::new(pos.x, pos.y),
+            },
+            crate::touch::SynthMouse::Press => WindowEvent::MouseInput {
+                device_id: DeviceId::dummy(),
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+            },
+            crate::touch::SynthMouse::Release => WindowEvent::MouseInput {
+                device_id: DeviceId::dummy(),
+                state: ElementState::Released,
+                button: MouseButton::Left,
+            },
+        };
+        if let WindowEvent::CursorMoved { position, .. } = &event {
+            self.cursor_position = *position;
+        }
+        let scale_factor = self.window.scale_factor();
+        if let Some(ui_event) = ui::Event::try_from_window_event(&event, &self.window, self.modifiers)
+        {
+            self.events.push(Event::Ui(ui_event));
+        }
+        if let Some(ice_event) = ui::ice::window_event(&event, scale_factor, self.modifiers) {
+            self.events.push(Event::IcedUi(ice_event));
+        }
+        if let WindowEvent::MouseInput { state, button, .. } = event {
+            self.events.push(Event::MouseButton(button, state));
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn touch_visual(&self) -> crate::touch::TouchVisual { self.touch.visual().clone() }
+
     /// Moves cursor by an offset
     pub fn offset_cursor(&self, d: Vec2<f32>) {
+        #[cfg(target_os = "android")]
+        {
+            let _ = d;
+            return;
+        }
+        #[cfg(not(target_os = "android"))]
         if d != Vec2::zero()
             && let Err(err) = self
                 .window
@@ -930,20 +1003,29 @@ impl Window {
     pub fn is_cursor_grabbed(&self) -> bool { self.cursor_grabbed }
 
     pub fn grab_cursor(&mut self, grab: bool) {
-        use winit::window::CursorGrabMode;
+        #[cfg(target_os = "android")]
+        {
+            // The activity owns the pointer; only track whether gameplay is active
+            // (which switches the touch controls on).
+            self.cursor_grabbed = grab;
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            use winit::window::CursorGrabMode;
 
-        self.cursor_grabbed = grab;
-        self.window.set_cursor_visible(!grab);
-        let res = if grab {
-            self.window
-                .set_cursor_grab(CursorGrabMode::Locked)
-                .or_else(|_e| self.window.set_cursor_grab(CursorGrabMode::Confined))
-        } else {
-            self.window.set_cursor_grab(CursorGrabMode::None)
-        };
+            self.cursor_grabbed = grab;
+            self.window.set_cursor_visible(!grab);
+            let res = if grab {
+                self.window
+                    .set_cursor_grab(CursorGrabMode::Locked)
+                    .or_else(|_e| self.window.set_cursor_grab(CursorGrabMode::Confined))
+            } else {
+                self.window.set_cursor_grab(CursorGrabMode::None)
+            };
 
-        if let Err(e) = res {
-            error!(?e, ?grab, "Failed to toggle cursor grab");
+            if let Err(e) = res {
+                error!(?e, ?grab, "Failed to toggle cursor grab");
+            }
         }
     }
 

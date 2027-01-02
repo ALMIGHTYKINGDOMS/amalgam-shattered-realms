@@ -39,6 +39,8 @@ android {
         }
         release {
             minifyEnabled false
+            // Sign with the debug key so the sideloadable release APK can be installed.
+            signingConfig signingConfigs.debug
         }
     }
 }
