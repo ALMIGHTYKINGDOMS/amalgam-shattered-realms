@@ -63,6 +63,9 @@ impl VillagerJob {
         }
     }
 
+    /// Job id used by the living-world job/routine data.
+    pub fn life_job_id(self) -> &'static str { crate::living::job_id_for_villager(self) }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Farmer => "Farmer",

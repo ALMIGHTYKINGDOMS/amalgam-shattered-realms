@@ -32,7 +32,7 @@ use specs::{
     WriteStorage,
 };
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     fs,
     path::PathBuf,
     sync::Arc,
@@ -51,6 +51,35 @@ const GUARD_RANGE: f32 = 28.0;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct VillagerSave {
     villagers: Vec<Villager>,
+    #[serde(default)]
+    households: BTreeMap<String, VillagerHousehold>,
+}
+
+/// Persistent household for a villager: home, shared storehouse and coins.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct VillagerHousehold {
+    home: Vec3<f32>,
+    #[serde(default)]
+    members: Vec<String>,
+    #[serde(default)]
+    storehouse: BTreeMap<String, u32>,
+    #[serde(default)]
+    coins: u32,
+}
+
+impl VillagerHousehold {
+    fn from_villager(villager: &Villager) -> Self {
+        let mut storehouse = BTreeMap::new();
+        for offer in villager.goods() {
+            storehouse.insert(offer.item.to_string(), offer.stock);
+        }
+        Self {
+            home: villager.home,
+            members: vec![villager.id.clone()],
+            storehouse,
+            coins: 600,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -75,6 +104,7 @@ pub struct VillagerStore {
     spawned: HashMap<String, Vec<SpawnedVillager>>,
     live: HashMap<Entity, LiveVillager>,
     saved_pool: HashMap<String, Villager>,
+    households: BTreeMap<String, VillagerHousehold>,
     dirty: bool,
     last_save: Instant,
 }
@@ -85,14 +115,18 @@ impl Default for VillagerStore {
 
 impl VillagerStore {
     pub fn load_from(path: PathBuf) -> Self {
-        let saved = fs::read_to_string(&path)
+        let save = fs::read_to_string(&path)
             .ok()
-            .and_then(|text| serde_json::from_str::<VillagerSave>(&text).ok())
+            .and_then(|text| serde_json::from_str::<VillagerSave>(&text).ok());
+        let (saved, households) = save
             .map(|save| {
-                save.villagers
-                    .into_iter()
-                    .map(|v| (v.id.clone(), v))
-                    .collect()
+                (
+                    save.villagers
+                        .into_iter()
+                        .map(|v| (v.id.clone(), v))
+                        .collect(),
+                    save.households,
+                )
             })
             .unwrap_or_default();
         Self {
@@ -103,6 +137,7 @@ impl VillagerStore {
             spawned: HashMap::new(),
             live: HashMap::new(),
             saved_pool: saved,
+            households,
             dirty: false,
             last_save: Instant::now(),
         }
@@ -126,8 +161,11 @@ impl VillagerStore {
                 villagers.extend(roster.iter().cloned());
             }
         }
-        let text = serde_json::to_string_pretty(&VillagerSave { villagers })
-            .map_err(|error| std::io::Error::other(error.to_string()))?;
+        let text = serde_json::to_string_pretty(&VillagerSave {
+            villagers,
+            households: self.households.clone(),
+        })
+        .map_err(|error| std::io::Error::other(error.to_string()))?;
         fs::write(&self.path, text)
     }
 
@@ -178,6 +216,18 @@ impl VillagerStore {
                 .collect::<Vec<_>>();
             self.rosters.insert(info.id.clone(), roster);
         }
+        for roster in self.rosters.values() {
+            for villager in roster {
+                let household = self
+                    .households
+                    .entry(villager.id.clone())
+                    .or_insert_with(|| VillagerHousehold::from_villager(villager));
+                household.home = villager.home;
+                if !household.members.contains(&villager.id) {
+                    household.members.push(villager.id.clone());
+                }
+            }
+        }
         self.world_seed = Some(seed);
         self.dirty = true;
     }
@@ -203,6 +253,27 @@ impl VillagerStore {
 
     pub fn villager_for_entity(&self, entity: Entity) -> Option<&Villager> {
         self.live.get(&entity).map(|live| &live.villager)
+    }
+
+    pub fn is_villager(&self, entity: Entity) -> bool { self.live.contains_key(&entity) }
+
+    /// Update the villager's household storehouse/coins after a completed
+    /// player trade. `given` left the villager, `received` went to them.
+    pub fn record_trade(
+        &mut self,
+        entity: Entity,
+        given: &[(String, u32)],
+        received: &[(String, u32)],
+    ) {
+        let Some(villager_id) = self.live.get(&entity).map(|live| live.villager_id.clone())
+        else {
+            return;
+        };
+        let Some(household) = self.households.get_mut(&villager_id) else {
+            return;
+        };
+        apply_household_trade(household, given, received);
+        self.dirty = true;
     }
 
     pub fn prices_for_entity(&self, entity: Entity) -> Option<SitePrices> {
@@ -268,6 +339,30 @@ impl VillagerStore {
     }
 }
 
+fn apply_household_trade(
+    household: &mut VillagerHousehold,
+    given: &[(String, u32)],
+    received: &[(String, u32)],
+) {
+    for (item, qty) in given {
+        if item == COIN_ITEM {
+            household.coins = household.coins.saturating_sub(*qty);
+        } else if let Some(stock) = household.storehouse.get_mut(item) {
+            *stock = stock.saturating_sub(*qty);
+            if *stock == 0 {
+                household.storehouse.remove(item);
+            }
+        }
+    }
+    for (item, qty) in received {
+        if item == COIN_ITEM {
+            household.coins = household.coins.saturating_add(*qty);
+        } else if *qty > 0 {
+            *household.storehouse.entry(item.clone()).or_insert(0) += *qty;
+        }
+    }
+}
+
 fn place_label(kind: PlaceKind) -> &'static str {
     match kind {
         PlaceKind::Village => "village",
@@ -315,7 +410,12 @@ fn build_agent(villager: &Villager, body: &Body) -> Agent {
     agent
 }
 
-fn build_inventory(villager: &Villager, body: &Body, time: &Time) -> Inventory {
+fn build_inventory(
+    villager: &Villager,
+    body: &Body,
+    time: &Time,
+    household: Option<&VillagerHousehold>,
+) -> Inventory {
     let mut rng = rand::rng();
     let loadout = LoadoutBuilder::empty()
         .with_asset_expect(villager.job.loadout_asset(), &mut rng, None)
@@ -329,15 +429,25 @@ fn build_inventory(villager: &Villager, body: &Body, time: &Time) -> Inventory {
         );
     }
     let mut add = |asset: &str, amount: u32| {
+        if amount == 0 {
+            return;
+        }
         let mut item = Item::new_from_asset_expect(asset);
         if item.set_amount(amount).is_ok() {
             let _ = inventory.push(item);
         }
     };
     if villager.trades() {
-        add(COIN_ITEM, 600);
-        for offer in villager.goods() {
-            add(offer.item, offer.stock);
+        if let Some(household) = household {
+            add(COIN_ITEM, household.coins);
+            for (item, stock) in &household.storehouse {
+                add(item, *stock);
+            }
+        } else {
+            add(COIN_ITEM, 600);
+            for offer in villager.goods() {
+                add(offer.item, offer.stock);
+            }
         }
     }
     inventory
@@ -435,6 +545,7 @@ impl<'a> System<'a> for Sys {
                     &lazy,
                     &mut id_maps,
                     &time,
+                    &store.households,
                 );
                 for (v, entity) in placed {
                     store.spawned.entry(info.id.clone()).or_default().push(
@@ -590,6 +701,7 @@ fn spawn_place(
     lazy: &LazyUpdate,
     id_maps: &mut IdMaps,
     time: &Time,
+    households: &BTreeMap<String, VillagerHousehold>,
 ) -> Vec<(Villager, Entity)> {
     let mut placed = Vec::new();
     for villager in roster.iter().filter(|v| v.alive) {
@@ -604,7 +716,7 @@ fn spawn_place(
         let mut rng = rand::rng();
         let species = humanoid::ALL_SPECIES[(seed as usize) % humanoid::ALL_SPECIES.len()];
         let body = Body::Humanoid(humanoid::Body::random_with(&mut rng, &species));
-        let inventory = build_inventory(villager, &body, time);
+        let inventory = build_inventory(villager, &body, time, households.get(&villager.id));
         let stats = Stats::new(comp::Content::Plain(villager.name.clone()), body);
         let agent = build_agent(villager, &body);
         let builder = lazy.create_entity(entities);
@@ -647,3 +759,41 @@ fn spawn_place(
     placed
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn household_trade_deducts_stock_and_adds_coins() {
+        let mut household = VillagerHousehold {
+            home: Vec3::zero(),
+            members: vec!["v#000".to_string()],
+            storehouse: BTreeMap::new(),
+            coins: 10,
+        };
+        household
+            .storehouse
+            .insert("common.items.food.carrot".to_string(), 5);
+        apply_household_trade(
+            &mut household,
+            &[
+                ("common.items.food.carrot".to_string(), 2),
+                (COIN_ITEM.to_string(), 3),
+            ],
+            &[(COIN_ITEM.to_string(), 9)],
+        );
+        assert_eq!(
+            household.storehouse.get("common.items.food.carrot"),
+            Some(&3)
+        );
+        assert_eq!(household.coins, 16);
+    }
+
+    #[test]
+    fn old_villager_save_without_households_loads() {
+        let save: VillagerSave = serde_json::from_str(r#"{"villagers":[]}"#).unwrap();
+        assert!(save.villagers.is_empty());
+        assert!(save.households.is_empty());
+    }
+}

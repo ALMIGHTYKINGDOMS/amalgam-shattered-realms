@@ -2,6 +2,7 @@ pub mod actor;
 pub mod airship;
 pub mod architect;
 pub mod faction;
+pub mod household;
 pub mod nature;
 pub mod quest;
 pub mod report;
@@ -11,6 +12,7 @@ pub mod site;
 pub use self::{
     actor::{Actor, Actors},
     faction::{Faction, FactionId, Factions},
+    household::{Household, HouseholdId, Households},
     nature::Nature,
     quest::Quests,
     report::{Report, ReportId, ReportKind, Reports},
@@ -34,7 +36,7 @@ use std::{
 /// Note that this number does *not* need incrementing on every change: most
 /// field removals/additions are fine. This number should only be incremented
 /// when we wish to perform a *hard purge* of rtsim data.
-pub const CURRENT_VERSION: u32 = 11;
+pub const CURRENT_VERSION: u32 = 12;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Data {
@@ -64,6 +66,9 @@ pub struct Data {
     // If true, rtsim data will be ignored (and, hence, overwritten on next save) on load.
     #[serde(default)]
     pub should_purge: bool,
+
+    #[serde(default)]
+    pub households: Households,
 
     #[serde(skip)]
     pub airship_sim: AirshipSim,
@@ -97,15 +102,21 @@ impl Data {
     }
 
     pub fn from_reader<R: Read>(reader: R) -> Result<Box<Self>, ReadError> {
-        rmp_serde::decode::from_read(reader)
-            .map_err(ReadError::Load)
-            .and_then(|data: Data| {
-                if data.version == CURRENT_VERSION {
-                    Ok(Box::new(data))
-                } else {
-                    Err(ReadError::VersionMismatch(Box::new(data)))
-                }
-            })
+        let mut data: Data = rmp_serde::decode::from_read(reader).map_err(ReadError::Load)?;
+        if data.version > CURRENT_VERSION {
+            return Err(ReadError::VersionMismatch(Box::new(data)));
+        }
+        data.migrate();
+        Ok(Box::new(data))
+    }
+
+    /// Migrate older saves forward in place instead of purging them.
+    pub fn migrate(&mut self) {
+        if self.version < CURRENT_VERSION {
+            self.migrate_living_from_legacy();
+            self.version = CURRENT_VERSION;
+        }
+        self.normalize_living();
     }
 
     pub fn write_to<W: Write>(&self, mut writer: W) -> Result<(), WriteError> {
@@ -116,7 +127,10 @@ impl Data {
     /// ready for simulation.
     ///
     /// This might include populating caches, normalising data, etc.
-    pub fn prepare(&mut self) { self.quests.prepare(); }
+    pub fn prepare(&mut self) {
+        self.quests.prepare();
+        self.normalize_living();
+    }
 }
 
 fn rugged_ser_enum_map<

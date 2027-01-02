@@ -142,6 +142,7 @@ pub mod ai;
 pub mod data;
 pub mod event;
 pub mod generate;
+pub mod living;
 pub mod rule;
 
 pub use self::{
@@ -205,6 +206,7 @@ impl RtState {
         self.start_rule::<rule::sync_npcs::SyncNpcs>();
         self.start_rule::<rule::simulate_npcs::SimulateNpcs>();
         self.start_rule::<rule::npc_ai::NpcAi>();
+        self.start_rule::<rule::npc_life::NpcLife>();
         self.start_rule::<rule::cleanup::CleanUp>();
     }
 

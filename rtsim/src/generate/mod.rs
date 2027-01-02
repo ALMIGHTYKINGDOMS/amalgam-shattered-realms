@@ -107,6 +107,7 @@ impl Data {
             tick: 0,
             time_of_day: TimeOfDay(settings.start_time),
             should_purge: false,
+            households: Default::default(),
         };
 
         let initial_factions = (0..16)
