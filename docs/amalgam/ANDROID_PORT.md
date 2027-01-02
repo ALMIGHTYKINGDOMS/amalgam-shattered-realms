@@ -522,6 +522,10 @@ HUD round restored from the stash (`hud round wip (paused for s2 crash fix)`), f
 - **Save and resume**: unchanged from s2/s3: suspend saves settings, profile and the singleplayer world and sets `suspended.ok`; clean exit removes `run.marker`. Background kills do not show the crash screen.
 - `versionCode 4` (versionName 0.1.1).
 
+**Release and site:**
+- Release: `amalgam-android-v0.1.1-s4` (title `Amalgam Android 0.1.1 (phone HUD and quality tiers)`), asset `app-release.apk` 547,535,278 bytes, target `android-port`. URL `https://github.com/ALMIGHTYKINGDOMS/amalgam-shattered-realms/releases/download/amalgam-android-v0.1.1-s4/app-release.apk` (HTTP 206 for a range request). Uploaded through a temporary filebin upload + Actions workflow, removed afterwards.
+- Site: direct-upload deployment `81ef6218-8dc8-40ba-859c-d96b477d3047` on project `amalgam-shattered-realms`; live `/download` shows build s4, 522 MiB (547,535,278 bytes) and sha256 `26fbd2f3...4ecf`; all 16 site files match the source.
+
 **Checks run:**
 - `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (4 warnings, 3 pre-existing plus one unused import in `about.rs`).
 - `cargo ndk ... build --profile android-release -p amalgam-android`: passed.
