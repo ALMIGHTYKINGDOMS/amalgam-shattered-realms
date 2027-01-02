@@ -2,7 +2,7 @@
 mod animation;
 mod bag;
 mod inventory_tabs;
-mod recipe_browser;
+pub mod recipe_browser;
 mod motion;
 mod toast;
 mod ui_icons;
@@ -1111,7 +1111,7 @@ impl Show {
             map: false,
             ingame: true,
             chat_tab_settings_index: None,
-            settings_tab: SettingsTab::Interface,
+            settings_tab: SettingsTab::Game,
             diary_fields: diary::DiaryShow::default(),
             crafting_fields: crafting::CraftingShow::default(),
             social_search_key: None,
@@ -4338,7 +4338,7 @@ impl Hud {
                             },
                             HubAction::OpenKeybinds => {
                                 self.show.toggle_settings(global_state);
-                                self.show.settings_tab = SettingsTab::Keybinds;
+                                self.show.settings_tab = SettingsTab::Controls;
                             },
                         }
                     },
@@ -4511,7 +4511,7 @@ impl Hud {
                     },
                     chat::Event::ShowChatTabSettings(tab) => {
                         self.show.chat_tab_settings_index = Some(tab);
-                        self.show.settings_tab = SettingsTab::Chat;
+                        self.show.settings_tab = SettingsTab::Game;
                         self.show.settings(true);
                     },
                     chat::Event::ResizeChat(size) => {
@@ -4586,9 +4586,6 @@ impl Hud {
                             .push(ToastKind::KeybindSaved, "Keybinds saved");
 
                         self.show.settings(false)
-                    },
-                    settings_window::Event::ChangeChatSettingsTab(tab) => {
-                        self.show.chat_tab_settings_index = tab;
                     },
                     settings_window::Event::SettingsChange(settings_change) => {
                         events.push(Event::SettingsChange(settings_change));

@@ -85,6 +85,12 @@ pub enum Control {
     GameLayerMod1(bool),
     GameLayerMod2(bool),
 
+    // rebind directly from the keybinds page widget (click, then press a key)
+    AssignKeyKeyboard(GameInput, crate::window::KeyMouse),
+    // reset all actions in one category (keybinds page widget)
+    ResetKeyCategory(crate::overworld_pages::keybinds_page::KeyCategory),
+    // save keybindings to settings.ron now
+    SaveKeybindings,
     // reset binding mode
     ResetBindingMode,
 }
@@ -242,6 +248,9 @@ pub enum Accessibility {
 #[derive(Clone)]
 pub enum SettingsChange {
     Audio(Audio),
+    /// One row of the five-tab settings page changed. Carries the row id and
+    /// the step (+1 / -1).
+    PageRow(&'static str, i32),
     Chat(Chat),
     Control(Control),
     Gamepad(Gamepad),
@@ -277,6 +286,64 @@ impl SettingsChange {
         let settings = &mut global_state.settings;
 
         match self {
+            SettingsChange::PageRow(id, dir) => {
+                if crate::overworld_pages::settings_page::apply_row_step(settings, id, dir) {
+                    // Live runtime mirrors.
+                    global_state.window.pan_sensitivity = settings.gameplay.pan_sensitivity;
+                    global_state.window.zoom_sensitivity = settings.gameplay.zoom_sensitivity;
+                    global_state.window.mouse_y_inversion = settings.gameplay.mouse_y_inversion;
+                    global_state.window.zoom_inversion = settings.gameplay.zoom_inversion;
+                    global_state
+                        .audio
+                        .set_master_volume(settings.audio.master_volume.get_checked());
+                    global_state
+                        .audio
+                        .set_music_volume(settings.audio.music_volume.get_checked());
+                    global_state
+                        .audio
+                        .set_sfx_volume(settings.audio.sfx_volume.get_checked());
+                    global_state
+                        .audio
+                        .set_instrument_volume(settings.audio.instrument_volume.get_checked());
+                    global_state
+                        .audio
+                        .set_ambience_volume(settings.audio.ambience_volume.get_checked());
+                    // Graphics rows that have a live client/scene mirror.
+                    match id {
+                        "terrain_view_distance" => adjust_terrain_view_distance(
+                            settings.graphics.terrain_view_distance,
+                            settings,
+                            session_state,
+                        ),
+                        "entity_view_distance" => adjust_entity_view_distance(
+                            settings.graphics.entity_view_distance,
+                            settings,
+                            session_state,
+                        ),
+                        "lod_distance" => session_state
+                            .client
+                            .borrow_mut()
+                            .set_lod_distance(settings.graphics.lod_distance),
+                        "lod_detail" => session_state
+                            .scene
+                            .lod
+                            .set_detail(settings.graphics.lod_detail),
+                        "fov" => {
+                            session_state
+                                .scene
+                                .camera_mut()
+                                .set_fov_deg(settings.graphics.fov);
+                            let client = session_state.client.borrow();
+                            session_state
+                                .scene
+                                .camera_mut()
+                                .compute_dependents(&client.state().terrain());
+                        },
+                        _ => {},
+                    }
+                    settings.save_to_file_warn(&global_state.config_dir);
+                }
+            }
             SettingsChange::Audio(audio_change) => {
                 fn update_volume(audio: &mut AudioVolume, volume: f32) -> f32 {
                     audio.volume = volume;
@@ -469,6 +536,23 @@ impl SettingsChange {
                 },
                 Control::ResetKeyBindingsKeyboard => {
                     settings.controls = ControlSettings::default();
+                },
+
+                Control::AssignKeyKeyboard(game_input, key) => {
+                    crate::overworld_pages::keybinds_page::assign_key(
+                        &mut settings.controls,
+                        game_input,
+                        key,
+                    );
+                },
+                Control::ResetKeyCategory(category) => {
+                    crate::overworld_pages::keybinds_page::reset_category(
+                        &mut settings.controls,
+                        category,
+                    );
+                },
+                Control::SaveKeybindings => {
+                    settings.save_to_file_warn(&global_state.config_dir);
                 },
 
                 // reset gamepad

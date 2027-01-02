@@ -23,6 +23,7 @@ pub mod hud;
 pub mod key_state;
 pub mod menu;
 pub mod mesh;
+pub mod overworld_pages;
 pub mod panic_handler;
 pub mod profile;
 pub mod render;

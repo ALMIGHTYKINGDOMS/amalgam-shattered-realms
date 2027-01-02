@@ -4,42 +4,43 @@
 
 use crate::window::MenuInput;
 
-/// One page of the inventory window.
+/// One page of the inventory window, in strip order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InventoryTab {
+    Items,
+    Craft,
     Gear,
-    Inventory,
-    Crafting,
+    Recipes,
     Skills,
-    Kingdoms,
     Map,
     Mods,
-    Settings,
+    Setup,
 }
 
 impl InventoryTab {
-    /// Tab order, left to right, top to bottom.
+    /// Tab order, left to right.
     pub const ALL: [InventoryTab; 8] = [
+        InventoryTab::Items,
+        InventoryTab::Craft,
         InventoryTab::Gear,
-        InventoryTab::Inventory,
-        InventoryTab::Crafting,
+        InventoryTab::Recipes,
         InventoryTab::Skills,
-        InventoryTab::Kingdoms,
         InventoryTab::Map,
         InventoryTab::Mods,
-        InventoryTab::Settings,
+        InventoryTab::Setup,
     ];
 
+    /// Exact short title used on the tab strip.
     pub fn title(self) -> &'static str {
         match self {
-            InventoryTab::Gear => "Gear and armour",
-            InventoryTab::Inventory => "Bag",
-            InventoryTab::Crafting => "Crafting",
-            InventoryTab::Skills => "Skills and traits",
-            InventoryTab::Kingdoms => "Village and kingdoms",
+            InventoryTab::Items => "Items",
+            InventoryTab::Craft => "Craft",
+            InventoryTab::Gear => "Gear",
+            InventoryTab::Recipes => "Recipes",
+            InventoryTab::Skills => "Skills",
             InventoryTab::Map => "Map",
             InventoryTab::Mods => "Mods",
-            InventoryTab::Settings => "Settings",
+            InventoryTab::Setup => "Setup",
         }
     }
 
@@ -95,13 +96,13 @@ pub struct HubButton {
     pub action: HubAction,
 }
 
-/// Buttons shown on a hub tab. Gear and Bag have their own content, so they
-/// return an empty list.
+/// Buttons shown on a hub tab. Tabs with their own content return none.
 pub fn hub_buttons(tab: InventoryTab) -> &'static [HubButton] {
     match tab {
-        // Gear and Bag hold their own content. The Crafting tab holds the
-        // searchable recipe browser panel.
-        InventoryTab::Gear | InventoryTab::Inventory | InventoryTab::Crafting => &[],
+        // Items, Craft, Gear and Recipes hold their own content.
+        InventoryTab::Items | InventoryTab::Craft | InventoryTab::Gear | InventoryTab::Recipes => {
+            &[]
+        },
         InventoryTab::Skills => &[
             HubButton {
                 label: "Skills and traits",
@@ -112,10 +113,6 @@ pub fn hub_buttons(tab: InventoryTab) -> &'static [HubButton] {
                 action: HubAction::OpenDiary,
             },
         ],
-        InventoryTab::Kingdoms => &[HubButton {
-            label: "Villages and kingdoms",
-            action: HubAction::OpenKingdoms,
-        }],
         InventoryTab::Map => &[HubButton {
             label: "Open the map",
             action: HubAction::OpenMap,
@@ -124,7 +121,7 @@ pub fn hub_buttons(tab: InventoryTab) -> &'static [HubButton] {
             label: "Open mods",
             action: HubAction::OpenMods,
         }],
-        InventoryTab::Settings => &[
+        InventoryTab::Setup => &[
             HubButton {
                 label: "Open settings",
                 action: HubAction::OpenSettings,
@@ -132,6 +129,10 @@ pub fn hub_buttons(tab: InventoryTab) -> &'static [HubButton] {
             HubButton {
                 label: "Keybinds",
                 action: HubAction::OpenKeybinds,
+            },
+            HubButton {
+                label: "Villages and kingdoms",
+                action: HubAction::OpenKingdoms,
             },
         ],
     }
@@ -142,20 +143,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn all_eight_tabs_are_present() {
+    fn all_eight_tabs_are_present_with_required_names() {
         assert_eq!(InventoryTab::ALL.len(), 8);
-        for needed in [
-            InventoryTab::Gear,
-            InventoryTab::Inventory,
-            InventoryTab::Crafting,
-            InventoryTab::Skills,
-            InventoryTab::Kingdoms,
-            InventoryTab::Map,
-            InventoryTab::Mods,
-            InventoryTab::Settings,
-        ] {
-            assert!(InventoryTab::ALL.contains(&needed));
-        }
+        let titles: Vec<&str> = InventoryTab::ALL.iter().map(|t| t.title()).collect();
+        assert_eq!(
+            titles,
+            vec!["Items", "Craft", "Gear", "Recipes", "Skills", "Map", "Mods", "Setup"]
+        );
     }
 
     #[test]
@@ -165,18 +159,18 @@ mod tests {
             tab = tab.next();
         }
         assert_eq!(tab, InventoryTab::Gear);
-        assert_eq!(InventoryTab::Gear.previous(), InventoryTab::Settings);
-        assert_eq!(InventoryTab::Settings.next(), InventoryTab::Gear);
+        assert_eq!(InventoryTab::Gear.previous(), InventoryTab::Craft);
+        assert_eq!(InventoryTab::Setup.next(), InventoryTab::Items);
     }
 
     #[test]
     fn page_keys_switch_tabs() {
         let tab = InventoryTab::Gear;
-        assert_eq!(tab.handle_menu_input(MenuInput::PageUp), InventoryTab::Inventory);
-        assert_eq!(tab.handle_menu_input(MenuInput::PageDown), InventoryTab::Settings);
+        assert_eq!(tab.handle_menu_input(MenuInput::PageUp), InventoryTab::Recipes);
+        assert_eq!(tab.handle_menu_input(MenuInput::PageDown), InventoryTab::Craft);
         assert_eq!(
             InventoryTab::Map.handle_menu_input(MenuInput::PageDown),
-            InventoryTab::Mods
+            InventoryTab::Skills
         );
     }
 
@@ -186,7 +180,10 @@ mod tests {
             let buttons = hub_buttons(tab);
             let expected = matches!(
                 tab,
-                InventoryTab::Gear | InventoryTab::Inventory | InventoryTab::Crafting
+                InventoryTab::Items
+                    | InventoryTab::Craft
+                    | InventoryTab::Gear
+                    | InventoryTab::Recipes
             );
             assert_eq!(buttons.is_empty(), expected, "tab {:?}", tab);
             assert!(buttons.iter().all(|b| !b.label.is_empty()));

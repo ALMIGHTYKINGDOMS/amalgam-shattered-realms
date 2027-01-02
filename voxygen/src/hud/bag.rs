@@ -197,7 +197,20 @@ impl<'a> InventoryScroller<'a> {
             self.imgs.player_inv_frame_bag
         };
 
-        let mut bg = Image::new(if self.show_stats {
+        let page_art = crate::overworld_pages::art::choose_background(
+            crate::overworld_pages::art::PageArt::Inventory,
+            crate::overworld_pages::art::art_file_exists(crate::overworld_pages::art::PageArt::Inventory),
+        );
+        let art_draw = match &page_art {
+            crate::overworld_pages::art::BackgroundChoice::Art { dim, .. } => {
+                let c = crate::overworld_pages::art::dim_color([1.0, 1.0, 1.0, 1.0], *dim);
+                Some(Color::Rgba(c[0], c[1], c[2], 1.0))
+            },
+            crate::overworld_pages::art::BackgroundChoice::Fallback { .. } => None,
+        };
+        let mut bg = Image::new(if art_draw.is_some() {
+            self.imgs.page_bg_inventory
+        } else if self.show_stats {
             self.imgs.inv_bg_stats
         } else if self.show_bag_inv {
             bg_id
@@ -219,7 +232,7 @@ impl<'a> InventoryScroller<'a> {
             bg = bg.bottom_left_with_margins_on(ui.window, bag_pos.y, bag_pos.x);
         }
 
-        bg.color(Some(UI_MAIN)).set(self.bg_ids.bg, ui);
+        bg.color(Some(art_draw.unwrap_or(UI_MAIN))).set(self.bg_ids.bg, ui);
 
         Image::new(if self.show_bag_inv {
             img_id
@@ -1059,9 +1072,9 @@ impl Widget for BagWindow<'_> {
     fn init_state(&self, id_gen: widget::id::Generator) -> Self::State {
         BagWindowState {
             ids: BagWindowIds::new(id_gen),
-            active_tab: BagTab::Inventory,
+            active_tab: BagTab::Items,
             pending_recipe: None,
-            prev_tab: BagTab::Inventory,
+            prev_tab: BagTab::Items,
             recipe_close: 0.0,
             pin_fade: 0.0,
             shown_pins: Vec::new(),
@@ -1108,21 +1121,24 @@ impl Widget for BagWindow<'_> {
         // split screen is being used)
         if block_gear_tab && state.active_tab == BagTab::Gear && is_primary {
             state.update(|s| {
-                s.active_tab = BagTab::Inventory;
+                s.active_tab = BagTab::Items;
             })
         }
 
         // Short fade of the recipe browser when the player leaves its tab.
         let dt = self.global_state.clock.real_dt().as_secs_f32();
         let reduce_motion = self.global_state.settings.interface.reduce_motion;
-        if state.prev_tab == BagTab::Crafting && state.active_tab != BagTab::Crafting {
+        if matches!(state.prev_tab, BagTab::Craft | BagTab::Recipes)
+            && !matches!(state.active_tab, BagTab::Craft | BagTab::Recipes)
+        {
             state.update(|s| s.recipe_close = PANEL_CLOSE_SECONDS);
         }
         if state.prev_tab != state.active_tab {
             let tab = state.active_tab;
             state.update(|s| s.prev_tab = tab);
         }
-        let show_recipe = state.active_tab == BagTab::Crafting || state.recipe_close > 0.0;
+        let show_recipe = matches!(state.active_tab, BagTab::Craft | BagTab::Recipes)
+            || state.recipe_close > 0.0;
 
         // Background image/frame
         let bag_pos = if self.is_player {
@@ -1168,7 +1184,7 @@ impl Widget for BagWindow<'_> {
         // Window title
         let title_txt: Cow<'_, str> = match state.active_tab {
             BagTab::Gear => self.localized_strings.get_msg("hud-bag-gear-tab"),
-            BagTab::Inventory => self.localized_strings.get_msg("gameinput-inventory"),
+            BagTab::Items => self.localized_strings.get_msg("gameinput-inventory"),
             tab => Cow::Borrowed(tab.title()),
         };
         Rectangle::fill_with([0.0, 0.0], color::TRANSPARENT)
@@ -1210,7 +1226,7 @@ impl Widget for BagWindow<'_> {
                 events.push(BagEvent::Close);
             }
 
-            // Tab grid: four columns, two rows, each with an icon and a label.
+            // Tab strip: one row of eight tabs that fits the 424 wide panel.
             let tab_len = BagTab::ALL.len();
             if state.ids.tabs.len() < tab_len {
                 state.update(|s| {
@@ -1219,27 +1235,27 @@ impl Widget for BagWindow<'_> {
                 });
             }
             for (i, tab) in BagTab::ALL.iter().enumerate() {
-                let col = (i % 4) as f64;
-                let row = (i / 4) as f64;
+                let col = i as f64;
+                let row = 0.0;
                 let tab_bg = if state.active_tab == *tab {
                     self.imgs.selection
                 } else {
                     self.imgs.button
                 };
                 let button = Button::image(tab_bg)
-                    .w_h(98.0, 34.0)
+                    .w_h(49.0, 34.0)
                     .hover_image(self.imgs.selection_hover)
                     .press_image(self.imgs.selection_press)
                     .top_left_with_margins_on(
                         self.bg_ids.bg_frame,
                         44.0 + row * 37.0,
-                        9.0 + col * 101.0,
+                        8.0 + col * 51.0,
                     )
                     .label(tab.title())
                     .label_font_id(self.fonts.cyri.conrod_id)
-                    .label_font_size(self.fonts.cyri.scale(11))
+                    .label_font_size(self.fonts.cyri.scale(10))
                     .label_color(TEXT_COLOR)
-                    .label_x(Relative::Scalar(9.0));
+                    .label_x(Relative::Scalar(7.0));
                 if button.set(state.ids.tabs[i], ui).was_clicked() {
                     let blocked = block_gear_tab && *tab == BagTab::Gear;
                     if !blocked {
@@ -1248,8 +1264,8 @@ impl Widget for BagWindow<'_> {
                     }
                 }
                 Image::new(tab_icon(self.imgs, *tab))
-                    .w_h(ICON_SIZE, ICON_SIZE)
-                    .top_left_with_margins_on(state.ids.tabs[i], 7.0, 4.0)
+                    .w_h(ICON_SIZE - 4.0, ICON_SIZE - 4.0)
+                    .top_left_with_margins_on(state.ids.tabs[i], 6.0, 3.0)
                     .set(state.ids.tab_icons[i], ui);
             }
 
@@ -1358,7 +1374,7 @@ impl Widget for BagWindow<'_> {
                     if slot.set(state.ids.pin_slots[i], ui).was_clicked() {
                         let key = key.clone();
                         state.update(|s| {
-                            s.active_tab = BagTab::Crafting;
+                            s.active_tab = BagTab::Craft;
                             s.pending_recipe = Some(key);
                         });
                         self.slot_manager.idle();
@@ -1501,7 +1517,7 @@ impl Widget for BagWindow<'_> {
                         }
                     }
                 },
-                BagTab::Inventory => {
+                BagTab::Items => {
                     // Inventory tab
                     for event in InventoryMenu::new(
                         &tab_package,
@@ -1543,7 +1559,7 @@ impl Widget for BagWindow<'_> {
                 tab if show_recipe => {
                     // Searchable recipe browser panel. It also fades out for a
                     // short time after the player leaves its tab.
-                    let open = tab == BagTab::Crafting;
+                    let open = matches!(tab, BagTab::Craft | BagTab::Recipes);
                     let select_request = state.pending_recipe.clone();
                     let craft_sprite = self.nearby_craft_sprite;
                     let nearby_station = craft_sprite

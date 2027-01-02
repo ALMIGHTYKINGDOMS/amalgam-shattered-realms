@@ -261,22 +261,22 @@ impl ControlSettings {
             GameInput::MoveBack => char("S"),
             GameInput::MoveRight => char("D"),
             GameInput::Jump => Key::Named(NamedKey::Space),
-            GameInput::WallJump => Key::Named(NamedKey::Space),
+            GameInput::WallJump => Key::Named(NamedKey::End),
             GameInput::Sit => char("K"),
-            GameInput::Crawl => Key::Named(NamedKey::ArrowDown),
-            GameInput::Dance => char("I"),
+            GameInput::Crawl => char("?"),
+            GameInput::Dance => char("="),
             GameInput::Greet => char("H"),
             GameInput::Glide => Key::Named(NamedKey::Control),
-            GameInput::SwimUp => Key::Named(NamedKey::Space),
-            GameInput::SwimDown => Key::Named(NamedKey::Shift),
-            GameInput::Fly => char("H"),
+            GameInput::SwimUp => Key::Named(NamedKey::PageUp),
+            GameInput::SwimDown => Key::Named(NamedKey::PageDown),
+            GameInput::Fly => char("%"),
             GameInput::Sneak => Key::Named(NamedKey::Shift),
-            GameInput::CancelClimb => Key::Named(NamedKey::Shift),
+            GameInput::CancelClimb => Key::Named(NamedKey::Pause),
             GameInput::ToggleLantern => char("G"),
             GameInput::Mount => char("F"),
             GameInput::StayFollow => char("V"),
             GameInput::Map => char("M"),
-            GameInput::Inventory => char("E"),
+            GameInput::Inventory => char("I"),
             GameInput::Trade => char("T"),
             GameInput::Social => char("O"),
             GameInput::Crafting => Key::Named(NamedKey::F9),
@@ -300,15 +300,15 @@ impl ControlSettings {
             GameInput::Screenshot => Key::Named(NamedKey::F4),
             GameInput::ToggleIngameUi => Key::Named(NamedKey::F6),
             GameInput::Roll => return Some(MIDDLE_CLICK_KEY),
-            GameInput::GiveUp => Key::Named(NamedKey::Space),
-            GameInput::Respawn => Key::Named(NamedKey::Space),
+            GameInput::GiveUp => Key::Named(NamedKey::Delete),
+            GameInput::Respawn => Key::Named(NamedKey::Home),
             GameInput::Interact => char("E"),
             GameInput::ToggleWield => char("R"),
             GameInput::FreeLook => char("L"),
             GameInput::AutoWalk => char("."),
             GameInput::ZoomIn => char(")"),
             GameInput::ZoomOut => char("("),
-            GameInput::ZoomLock => return None,
+            GameInput::ZoomLock => char("#"),
             GameInput::CameraClamp => char("'"),
             GameInput::CycleCamera => char("0"),
             GameInput::Slot1 => char("1"),
@@ -321,23 +321,23 @@ impl ControlSettings {
             GameInput::Slot8 => char("8"),
             GameInput::Slot9 => char("9"),
             GameInput::Slot10 => char("Q"),
-            GameInput::NextSlot => return None,
-            GameInput::PreviousSlot => return None,
-            GameInput::CurrentSlot => return None,
+            GameInput::NextSlot => char("}"),
+            GameInput::PreviousSlot => char("{"),
+            GameInput::CurrentSlot => char("|"),
             GameInput::SwapLoadout => Key::Named(NamedKey::Tab),
             GameInput::Select => char(";"),
             GameInput::AcceptGroupInvite => char("Y"),
             GameInput::DeclineGroupInvite => char("N"),
             GameInput::MapZoomIn => char("+"),
             GameInput::MapZoomOut => char("-"),
-            GameInput::MapSetMarker => return Some(KeyMouse::Mouse(MouseButton::Middle)),
-            GameInput::SpectateSpeedBoost => Key::Named(NamedKey::Control),
-            GameInput::SpectateViewpoint => return Some(KeyMouse::Mouse(MouseButton::Middle)),
+            GameInput::MapSetMarker => return Some(KeyMouse::Mouse(MouseButton::Back)),
+            GameInput::SpectateSpeedBoost => char("~"),
+            GameInput::SpectateViewpoint => return Some(KeyMouse::Mouse(MouseButton::Forward)),
             GameInput::MuteMaster => Key::Named(NamedKey::AudioVolumeMute),
-            GameInput::MuteInactiveMaster => return None,
-            GameInput::MuteMusic => Key::Named(NamedKey::F8),
-            GameInput::MuteSfx => return None,
-            GameInput::MuteAmbience => return None,
+            GameInput::MuteInactiveMaster => char("$"),
+            GameInput::MuteMusic => Key::Named(NamedKey::ScrollLock),
+            GameInput::MuteSfx => char("@"),
+            GameInput::MuteAmbience => char("!"),
             GameInput::ToggleWalk => char("B"),
             GameInput::ClassSkill => char("Z"),
             GameInput::ClassSkill2 => char("X"),
@@ -345,7 +345,7 @@ impl ControlSettings {
             GameInput::ClassTree => char("U"),
             GameInput::ClassTreeUp => Key::Named(NamedKey::ArrowUp),
             GameInput::ClassTreeDown => Key::Named(NamedKey::ArrowDown),
-            GameInput::ClassTreeUnlock => Key::Named(NamedKey::Space),
+            GameInput::ClassTreeUnlock => Key::Named(NamedKey::Insert),
             GameInput::ClassTreeLeft => Key::Named(NamedKey::ArrowLeft),
             GameInput::ClassTreeRight => Key::Named(NamedKey::ArrowRight),
             GameInput::ToggleLookMode => Key::Named(NamedKey::F12),
@@ -393,14 +393,6 @@ impl Default for ControlSettings {
                 Some(default) => new_settings.insert_binding(game_input, default),
             };
         }
-        // The old inventory key (I) keeps working as an extra key.
-        new_settings
-            .inverse_keybindings
-            .entry(KeyMouse::Key(Key::Character(winit::keyboard::SmolStr::new(
-                "I",
-            ))))
-            .or_default()
-            .insert(GameInput::Inventory);
         // Sets the initial keybindings for the MenuInputs
         for menu_input in MenuInput::iter() {
             if let Some(default) = ControlSettings::default_menu_binding(menu_input) {
@@ -418,11 +410,34 @@ mod tests {
     fn key(s: &str) -> KeyMouse { KeyMouse::Key(Key::Character(winit::keyboard::SmolStr::new(s))) }
 
     #[test]
-    fn inventory_defaults_to_e_and_i_still_works() {
+    fn inventory_defaults_to_i_and_interact_keeps_e() {
         let controls = ControlSettings::default();
-        assert_eq!(controls.get_binding(GameInput::Inventory), Some(key("E")));
+        assert_eq!(controls.get_binding(GameInput::Inventory), Some(key("I")));
+        assert_eq!(controls.get_binding(GameInput::Interact), Some(key("E")));
+        assert_eq!(controls.get_binding(GameInput::SwapLoadout), Some(KeyMouse::Key(Key::Named(NamedKey::Tab))));
         let i_actions = controls.get_associated_game_inputs(&key("I"));
         assert!(i_actions.is_some_and(|s| s.contains(&GameInput::Inventory)));
+        assert!(!i_actions.unwrap().contains(&GameInput::Interact));
+    }
+
+    #[test]
+    fn every_stock_default_binding_is_unique() {
+        let controls = ControlSettings::default();
+        let mut seen: HashMap<KeyMouse, GameInput> = HashMap::new();
+        let mut count = 0;
+        for action in GameInput::iter() {
+            if let Some(binding) = ControlSettings::default_binding(action) {
+                count += 1;
+                if let Some(other) = seen.insert(binding.clone(), action) {
+                    panic!("stock conflict: {action:?} and {other:?} share {}", binding.display_string());
+                }
+            }
+        }
+        assert_eq!(count, GameInput::iter().count(), "all stock actions have a default key");
+        for (binding, action) in &seen {
+            let bound = controls.get_associated_game_inputs(binding).map(|s| s.len()).unwrap_or(0);
+            assert_eq!(bound, 1, "{} bound to {} actions (expected {action:?})", binding.display_string(), bound);
+        }
     }
 
     #[test]
@@ -436,11 +451,11 @@ mod tests {
     #[test]
     fn key_in_use_swaps_the_two_actions() {
         let mut controls = ControlSettings::default();
-        // Map takes the inventory key (E). Inventory gets the old map key (M).
+        // Map takes the interact key (E). Interact gets the old map key (M).
         controls.modify_binding(GameInput::Map, key("E"));
         assert_eq!(controls.get_binding(GameInput::Map), Some(key("E")));
-        assert_eq!(controls.get_binding(GameInput::Inventory), Some(key("M")));
-        assert_eq!(controls.last_swap, Some((GameInput::Map, GameInput::Inventory)));
+        assert_eq!(controls.get_binding(GameInput::Interact), Some(key("M")));
+        assert_eq!(controls.last_swap, Some((GameInput::Map, GameInput::Interact)));
     }
 
     #[test]
