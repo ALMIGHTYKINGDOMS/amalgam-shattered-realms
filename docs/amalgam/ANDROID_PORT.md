@@ -539,11 +539,45 @@ HUD round restored from the stash (`hud round wip (paused for s2 crash fix)`), f
 - Check the loading screen checks show OK on a normal start.
 - Touch/attack/place behaviour, hold-to-break, drop, pause/resume and sound all still need a real test.
 
+### 9.8 s5: start-up hang fix, live loading screen, heartbeat and watchdog
+
+David's s3 report: the APK did not crash; it showed the white Android logo splash for about 2 minutes, then a black screen for 8+ minutes. So start-up was hanging, not panicking.
+
+**Likely cause found in the start-up path:**
+- `Renderer::new_inner` called `texture_pack::build_terrain_atlas()` on the main thread before the first frame. That path:
+  - ran `OverworldTexturePack::validate()`, which called `assets::Image::load(id)` for all 268 layers x 3 maps = 804 images, decoding every PNG (512x512 or 32px) and keeping them in the global asset cache;
+  - then `build_overworld_atlas_images()` loaded the same 804 images again, resized each with CatmullRom and copied 18M+ pixels with `put_pixel` in a single-threaded loop.
+  On a Snapdragon 480 CPU this is minutes of silent work while the window stays black (the OS splash is gone once the window is created, and no frame has been presented yet). The 2 minute white logo phase matches the first-run asset extraction in the glue crate (`assets.zip`, 522 MB), which was already logged but had no progress.
+- Secondary suspects hardened blind: interface shader pipeline compile (now logged in sub-steps), background "ingame" pipeline compile on GLES (blocked the GL lock right after startup; now delayed 3 s so the first frames win), Vulkan attempt (now has a 20 s limit and GLES is tried first), surface format/present mode (now logged).
+
+**What changed:**
+- **Fast atlas** (`texture_pack.rs`): `validate()` no longer decodes images (only checks ids and structure); `build_overworld_atlas_images()` decodes each map once with `Image::load_owned` (not cached), uses `rayon` over all layers in parallel, resizes with the much faster `Triangle` filter, builds padded tiles into buffers and row-copies them into the three atlases. Same atlas content (normal/roughness alpha kept as before). No 800 MB image cache.
+- **Early loading screen** (`early_loading.rs`, Android only): a tiny wgpu render pipeline with one inline WGSL shader and a built-in 3x5 pixel font, using only rectangles. It is created right after the surface is configured, before shaders, layouts, pipelines or textures. It draws a dark navy screen with "AMALGAM", 8 rotating spinner dots, the current step text, "TIME: N S", the progress bar (or a moving block when the total is unknown), and after 30 s "STILL WORKING - PLEASE WAIT". It never panics and never waits on the GPU (`PollType::Poll` only); on surface errors it reconfigures once and gives up on that frame, so the last presented frame stays on screen. Early frames are drawn at: STARTING GRAPHICS (8%), SHADERS LOADED (12%), COMPILING UI SHADER PIPELINES (16%), UI SHADERS READY (30%), then a loop every 40 ms while the atlas builds on a worker thread, then BLOCK TEXTURES READY (55%), TEXTURES UPLOADED - PREPARING FRAME (72%), STARTING GAME (92%).
+- **Atlas on a worker thread**: on Android `build_terrain_atlas()` runs on the `atlas-build` thread; the main thread keeps drawing the early screen until the result arrives. So the spinner, timer and step text stay live during the slow step, and the watchdog can name it.
+- **Live app loading screen**: the touch splash is now shown on every Android start from the first frame (not only resume) and stays until the main menu has presented 2 frames. It lists the four start-up checks as before, plus the current step and elapsed seconds (`STEP - STILL WORKING N S` after 30 s, in orange) and a progress bar driven by `loading_progress()`. Progress goes 8-16 during renderer start, 30 after UI pipelines, 55 after the atlas, 72 after texture upload, 92 before Renderer returns, 94 after window creation, 100 when the menu exists.
+- **Timed start-up steps** (`startup.log`): every step writes `STEP begin: <name>` before and `STEP done: <name> in N ms` after, and feeds the heartbeat/watchdog. Steps now timed: glue asset setup (with per-second extraction progress and total ms), voxygen prepare, tokio runtime build, load settings, detect device, start audio, load profile, load language, create window and renderer, and inside graphics: create surface, list gpu adapters (count), choose adapter (name and backend), create gpu device, choose surface format (formats, present modes, alpha modes, chosen format), configure swap chain, early loading screen ready, load shader sources, create pipeline layouts, translate shader modules, link ui/blit pipelines, compile interface shader pipelines, upload noise texture, block texture atlas build, background ingame pipeline compile start/finish, prepare sprite context, create main menu, first frame presented. Frame errors are logged and skipped instead of panicking.
+- **Heartbeat and watchdog** (`android.rs`): a `startup-heartbeat` thread starts with the first log line and every second writes `heartbeat: <step> elapsed N s`. When a step runs 30 s or more it writes `WATCHDOG: step '<name>' has run N s and is still working` (again every 30 s) and the loading screen shows the orange "STILL WORKING" line. All log writes go through one mutex; the file is trimmed to the last 200 lines once it passes 220. Each line is flushed to disk (`sync_data`) so the last line survives a kill.
+- **Vulkan time limit**: OpenGL ES is tried first (settings mode, then lowest mode). Only if both fail is Vulkan tried, each attempt on a worker thread with a 20 s receive timeout; on timeout it logs `vulkan attempt timed out after 20 s, falling back` and moves on. `WGPU_BACKEND` still forces one backend.
+- **GL pipeline storm delay**: the background compile of the world/shadow pipelines now sleeps 3 s before starting on Android, so the menu/loading frames get the GL context first; its start and duration (ms) are logged.
+- **Quality picker fix** (found by the desktop tests): the old-GPU list matched broad `mali-g5`/`mali-g3` prefixes (so Mali-G57 was forced to Low) and 8 GB + 8 cores alone gave High on mid-range GPUs. Now specific old parts force Low (Adreno 5xx/6xx, Mali-4xx/Txxx/3xx/G31/G51, PowerVR, SGX) and High needs 8 GB + 8 cores + a recent flagship-class GPU (Adreno 7xx/8xx/9xx, Xclipse, Immortalis, Mali-G7xx/G620); others get Medium. The Moto 5G default is still Low (Adreno 6xx).
+- `versionCode 5` (versionName 0.1.1). HUD and tier work from s4 kept.
+
+**Build (s5):**
+- `cargo ndk -t arm64-v8a -P 26 check -p amalgam-android`: passed (5 warnings: pre-existing ones plus unused imports; no errors).
+- `cargo ndk -t arm64-v8a -P 26 build -p amalgam-android --profile android-release`: passed; `libamalgam.so` copied to `app/src/main/jniLibs/arm64-v8a/` (75,178,856 bytes) before the Gradle build.
+- Gradle `assembleRelease`: BUILD SUCCESSFUL.
+- APK: 547,613,946 bytes (522 MiB), sha256 `de6d1d6dec880896dadbb2c7b71a1854835abe32b6bd9db411d3aab33528b907`; `zipalign -c -P 16 4` exit 0; `apksigner verify` OK; `aapt2`: versionCode 5, versionName 0.1.1, minSdk 26, targetSdk 36, `native-code: arm64-v8a`.
+- Desktop unit tests: `cargo test -p veloren-voxygen --lib hud_layout` 5 passed; `quality` 4 passed (after the picker fix above).
+
+**The log file to send if it still hangs:** `files/userdata/amalgam/startup.log` (app-private: `Android/data/com.amalgam.shatteredrealms/files/userdata/amalgam/startup.log`, or from the crash/startup info). It keeps the last 200 lines and ends with the step that was running.
+
+**Not verified:** nothing here ran on a phone or emulator. The early loading font, the spinner, the atlas speed-up and the real cause on the Moto 5G still need the phone test.
+
 ---
 
 ## 7. What is next
 
-1. Install `app-release.apk` (s4) on the phone, then tap the crash screen to share the log if it closes again, test the bag grid, SLOT picker, on-screen keyboard, Touch settings and resume splash, plus pause/resume, sound and logs (`files/amalgam-boot.log` and `files/userdata/amalgam/logs/`).
+1. Install `app-release.apk` (s5) on the phone. It should show a moving loading screen with the step name and timer instead of a black screen. If it still hangs, send `files/userdata/amalgam/startup.log` (last 200 lines: the last line names the step where it stopped).
 2. Fix what the phone test finds.
 3. Optional: download-on-first-run to cut APK size.
 4. Real HTTPS server/auth addresses and login on the phone.
