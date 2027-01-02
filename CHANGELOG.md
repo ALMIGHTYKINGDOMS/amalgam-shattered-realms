@@ -1,5 +1,14 @@
 # Changelog
 
+## [Living world Round 8: seasons, waystones, sailing ships, companions and player homes] - 2027-01-02
+
+- Seasons: four seasons turn on the world clock (Spring, Summer, Autumn, Winter; 10 days each in a 40 day year). Each season has its own ground tint, grass tint and leaf tint, its own ground and leaf art (`assets/common/living_world/art/`), two own crops (8 crops total), its own festival on its own day, and its own day length: winter days are 0.75x, summer days 1.25x and spring/autumn 1.0x. Crops grow only in their own season (`advance_crop`), so a season changes what grows, not only the colour.
+- Waystones: town waystones exist in the world; a player can craft one base waystone from stone and iron (one per player). Found waystones appear on the `Waystone Travel` page (`WaystoneRegistry::travel_page`); travel costs 15 coins and has a 30 second cooldown. Portals are not changed.
+- Sailing ships: craft a boat from wood and iron, board it (2 crew, deck stand spot), set the sail and sail on deep water only. The sail answers the wind: tailwind gives full push, headwind gives much less. Cargo holds 400 units and unloads only while tied up at a dock in reach; a docked boat stays tied up. Tests cover boarding, sailing on deep water and not sailing onto land or shallow water.
+- Companions: up to three companions (Mira the Scout, Borin the Porter, Sable the Ranger), each with its own look, tint, voice line, starting level, health, damage and carry capacity. They follow, fight and carry, level up at 100 XP, stop at 1.4 blocks from the player so they never push, and never step into a door cell so they never block doors.
+- Player home: one claim per player from a claim block (stone and wood cost). Build and break rights apply inside the claim only (owner and friends); a chest inside opens only for the owner and friends; the owner sets the name sign; breaking the claim block frees the slot.
+- Data: `assets/common/living_world/seasons.ron`, `waystones.ron`, `companions.ron`, and 24 generated art files with `round8_art.ron` from `scripts/generate_living_world_round8_art.py`. Not viewed in a game window.
+
 ## [Living world Round 7: castle art, NPC models, festival life, crime depth and district feuds] - 2027-01-02
 
 - Block art: 14 unique AA+ block textures for the overworld atlas (castle stone, dressed stone, tower stone, battlement, arrow slit, gate metal, jail bars, jail floor, jail wall, banner cloth, stall wood, stall roof, post, bunting). Atlas is 16 x 19 with 298 layers and 89 block types. Each block owns top, bottom and side layers; a headless test fails if two block types share a texture layer or an albedo file.

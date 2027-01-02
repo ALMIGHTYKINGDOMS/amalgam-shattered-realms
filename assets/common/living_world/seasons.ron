@@ -1,0 +1,133 @@
+// Round 8 seasons. Loaded by `common::seasons`.
+// Four seasons turn on the world clock, ten days each in a forty day year.
+(
+    schema_version: 1,
+    days_per_season: 10,
+    base_day_minutes: 40.0,
+    seasons: [
+        (
+            season: Spring,
+            name: "Seedtide",
+            ground_tint: (126, 178, 92),
+            grass_tint: (110, 190, 96),
+            leaf_tint: (132, 204, 104),
+            ground_texture: "art/season_spring_ground.png",
+            leaf_texture: "art/season_spring_leaf.png",
+            day_light_factor: 1.0,
+            festival: (
+                name: "Seedtide Planting Fair",
+                day_index: 4,
+                banner_color: "leaf green",
+            ),
+            crops: [
+                (
+                    id: "spring_barley",
+                    name: "Spring Barley",
+                    texture: "art/crop_spring_barley.png",
+                    growth_days: 5,
+                    yield_item: "common.items.survival.hearthwake_reach.barley",
+                ),
+                (
+                    id: "spring_pea",
+                    name: "Spring Pea",
+                    texture: "art/crop_spring_pea.png",
+                    growth_days: 4,
+                    yield_item: "common.items.survival.hearthwake_reach.glass_pea",
+                ),
+            ],
+        ),
+        (
+            season: Summer,
+            name: "Suntide",
+            ground_tint: (186, 170, 92),
+            grass_tint: (176, 182, 82),
+            leaf_tint: (92, 162, 74),
+            ground_texture: "art/season_summer_ground.png",
+            leaf_texture: "art/season_summer_leaf.png",
+            day_light_factor: 1.25,
+            festival: (
+                name: "Suntide Sun Fair",
+                day_index: 5,
+                banner_color: "sun gold",
+            ),
+            crops: [
+                (
+                    id: "summer_oats",
+                    name: "Summer Oats",
+                    texture: "art/crop_summer_oats.png",
+                    growth_days: 6,
+                    yield_item: "common.items.survival.hearthwake_reach.sea_oats",
+                ),
+                (
+                    id: "summer_berry",
+                    name: "Summer Berry",
+                    texture: "art/crop_summer_berry.png",
+                    growth_days: 5,
+                    yield_item: "common.items.survival.hearthwake_reach.breakwater_berry",
+                ),
+            ],
+        ),
+        (
+            season: Autumn,
+            name: "Harvesttide",
+            ground_tint: (152, 118, 74),
+            grass_tint: (146, 134, 70),
+            leaf_tint: (206, 124, 48),
+            ground_texture: "art/season_autumn_ground.png",
+            leaf_texture: "art/season_autumn_leaf.png",
+            day_light_factor: 0.9,
+            festival: (
+                name: "Harvesttide Feast",
+                day_index: 6,
+                banner_color: "harvest orange",
+            ),
+            crops: [
+                (
+                    id: "autumn_beet",
+                    name: "Autumn Beet",
+                    texture: "art/crop_autumn_beet.png",
+                    growth_days: 6,
+                    yield_item: "common.items.survival.hearthwake_reach.tide_beet",
+                ),
+                (
+                    id: "autumn_cabbage",
+                    name: "Autumn Cabbage",
+                    texture: "art/crop_autumn_cabbage.png",
+                    growth_days: 5,
+                    yield_item: "common.items.survival.hearthwake_reach.cliff_cabbage",
+                ),
+            ],
+        ),
+        (
+            season: Winter,
+            name: "Frosttide",
+            ground_tint: (198, 208, 218),
+            grass_tint: (206, 218, 226),
+            leaf_tint: (118, 132, 146),
+            ground_texture: "art/season_winter_ground.png",
+            leaf_texture: "art/season_winter_leaf.png",
+            day_light_factor: 0.75,
+            festival: (
+                name: "Frosttide Lantern Night",
+                day_index: 7,
+                banner_color: "frost white",
+            ),
+            crops: [
+                (
+                    id: "winter_kale",
+                    name: "Winter Kale",
+                    texture: "art/crop_winter_kale.png",
+                    growth_days: 7,
+                    yield_item: "common.items.survival.hearthwake_reach.cliff_cabbage",
+                ),
+                (
+                    id: "winter_turnip",
+                    name: "Winter Turnip",
+                    texture: "art/crop_winter_turnip.png",
+                    growth_days: 7,
+                    yield_item: "common.items.survival.hearthwake_reach.tide_beet",
+                ),
+            ],
+        ),
+    ],
+)
