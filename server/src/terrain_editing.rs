@@ -176,6 +176,45 @@ pub fn check_edit_permission(
 }
 
 /// Localization key for a refused edit.
+/// True when mining this block must be refused because it belongs to a
+/// protected structure: a town or village building, a dungeon block or a
+/// kingdom structure block. Player-placed blocks and ordinary terrain stay
+/// breakable.
+pub fn structure_mining_forbidden(
+    world: &world::World,
+    kingdoms: &crate::kingdom::KingdomManager,
+    block: Block,
+    pos: Vec3<i32>,
+    player_placed: bool,
+) -> bool {
+    if player_placed {
+        return false;
+    }
+    if kingdoms.config().is_structure_block(block) {
+        return true;
+    }
+    if world
+        .overworld_places()
+        .is_protected_structure_block(pos, block)
+    {
+        return true;
+    }
+    use world::layer::dungeons::{FOOTPRINT_MAX, FOOTPRINT_MIN};
+    let surface_z = world
+        .sim()
+        .get(pos.xy())
+        .map(|chunk| chunk.alt.floor() as i32)
+        .unwrap_or(i32::MAX);
+    world.dungeons().dungeons.iter().any(|dungeon| {
+        let origin = dungeon.origin;
+        pos.x >= origin.x + FOOTPRINT_MIN.x
+            && pos.x <= origin.x + FOOTPRINT_MAX.x
+            && pos.y >= origin.y + FOOTPRINT_MIN.y
+            && pos.y <= origin.y + FOOTPRINT_MAX.y
+            && pos.z < surface_z
+    })
+}
+
 pub fn reject_message_key(reason: TerrainEditRejectReason) -> &'static str {
     match reason {
         TerrainEditRejectReason::InsufficientItems => "hud-edit-refused-insufficient_items",

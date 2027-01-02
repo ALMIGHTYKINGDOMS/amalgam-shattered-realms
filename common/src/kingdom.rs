@@ -1588,6 +1588,23 @@ impl Default for KingdomConfig {
 }
 
 impl KingdomConfig {
+    /// True when the block is a kingdom structure block (walls, gate, banner,
+    /// farm plot or town building). These blocks are protected from mining.
+    pub fn is_structure_block(&self, block: crate::terrain::Block) -> bool {
+        block == self.banner_block
+            || block == self.farm_plot_block
+            || block == self.town_hall_block
+            || block == self.barracks_block
+            || block == self.storehouse_upgrade_block
+            || block == self.mine_block
+            || block == self.sawmill_block
+            || block == self.quarry_block
+            || block == self.tavern_block
+            || block == self.wall_segment_block
+            || block == self.gate_block
+            || TownBuildingKind::from_block(block).is_some()
+    }
+
     /// Load the configuration from the common assets.
     pub fn load() -> AssetHandle<Ron<Self>> {
         Ron::<Self>::load_expect(KINGDOM_CONFIG_PATH)

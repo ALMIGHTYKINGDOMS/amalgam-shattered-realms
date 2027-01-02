@@ -23,8 +23,15 @@ use vek::{Rgb, Vec2, Vec3};
 
 use crate::{
     Canvas, CONFIG, Land,
-    layer::overworld::{CAVE_BIOMES, OverworldPlan, SKY_ISLANDS},
+    layer::{
+        buildings::{
+            BuildingMarker, BuildingTheme, BuildingWriter, SettlementKind, plan_settlement,
+            render_building,
+        },
+        overworld::{CAVE_BIOMES, OverworldPlan, SKY_ISLANDS},
+    },
 };
+use common::villagers::RealmStyle;
 
 const CHUNK: i32 = 32;
 const WORLD_EDGE_MARGIN: i32 = 300;
@@ -149,6 +156,10 @@ pub struct Place {
     pub layout: u8,
     pub facing: Vec2<i32>,
     pub name: String,
+    /// Building markers for this place: building type, shop/home id, owner
+    /// household id, sleeping spots, stock spots and rooms. Hooks for the
+    /// living-world NPC household and shop systems.
+    pub buildings: Vec<BuildingMarker>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -158,6 +169,27 @@ pub struct PlacesPlan {
 }
 
 impl Place {
+    /// All building markers in this place.
+    pub fn building_markers(&self) -> &[BuildingMarker] { &self.buildings }
+
+    /// Building markers of one type in this place.
+    pub fn buildings_of_kind(
+        &self,
+        kind: crate::layer::buildings::BuildingKind,
+    ) -> impl Iterator<Item = &BuildingMarker> {
+        self.buildings.iter().filter(move |b| b.kind == kind)
+    }
+
+    /// Hook: homes a household system can assign people to.
+    pub fn homes(&self) -> impl Iterator<Item = &BuildingMarker> {
+        self.buildings.iter().filter(|b| b.is_home())
+    }
+
+    /// Hook: shops a trade system can stock later.
+    pub fn shops(&self) -> impl Iterator<Item = &BuildingMarker> {
+        self.buildings.iter().filter(|b| b.is_shop())
+    }
+
     /// Convert this world place to the people system description.
     pub fn villager_info(&self, world_seed: u32, index: usize) -> common::villagers::PlaceInfo {
         use common::villagers::{PlaceInfo, PlaceKind as VillagerKind, RealmStyle};
@@ -193,6 +225,65 @@ impl Place {
 }
 
 impl PlacesPlan {
+    /// Every building marker in the world, in place order.
+    pub fn buildings(&self) -> impl Iterator<Item = &BuildingMarker> {
+        self.places.iter().flat_map(|place| place.buildings.iter())
+    }
+
+    /// Find a building marker by its stable building id.
+    pub fn building_by_id(&self, id: &str) -> Option<&BuildingMarker> {
+        self.buildings().find(|b| b.building_id == id)
+    }
+
+    /// Hook: all household ids that own a home, shop or civic building.
+    pub fn household_ids(&self) -> Vec<&str> {
+        let mut ids: Vec<&str> = self
+            .buildings()
+            .map(|b| b.owner_household_id.as_str())
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
+    /// True when `pos` is inside a settlement place footprint and `block` is a
+    /// town structure block placed by the place layers. Ordinary terrain stays
+    /// breakable outside the structure blocks.
+    pub fn is_protected_structure_block(&self, pos: Vec3<i32>, block: Block) -> bool {
+        let in_place = self.places.iter().any(|place| {
+            let kind = matches!(place.kind, PlaceKind::Village | PlaceKind::Town | PlaceKind::City | PlaceKind::Capital);
+            kind && (pos.x - place.center.x).abs() <= place.radius
+                && (pos.y - place.center.y).abs() <= place.radius
+                && pos.z >= place.base_z - 18
+                && pos.z <= place.base_z + 30
+        });
+        if !in_place {
+            return false;
+        }
+        // Only blocks placed by the place layers are protected. Natural terrain
+        // that remains inside the footprint stays breakable.
+        if is_place_library_block(&block) {
+            return true;
+        }
+        matches!(
+            block.get_sprite(),
+            Some(
+                SpriteKind::Door
+                    | SpriteKind::DoorWide
+                    | SpriteKind::Window1
+                    | SpriteKind::Chest
+                    | SpriteKind::Sign
+                    | SpriteKind::Forge
+                    | SpriteKind::Anvil
+                    | SpriteKind::Hearth
+                    | SpriteKind::BedWoodWoodlandHead
+                    | SpriteKind::BedWoodWoodlandMiddle
+                    | SpriteKind::BedWoodWoodlandTail
+                    | SpriteKind::BenchWoodWoodland
+            )
+        )
+    }
+
     pub fn count(&self, kind: PlaceKind) -> usize {
         self.places.iter().filter(|place| place.kind == kind).count()
     }
@@ -274,8 +365,17 @@ pub const PLACE_BLOCK_IDS: &[&str] = &[
     "stonefam_mossy_block",
     "stonefam_cracked_block",
     "stonefam_limestone_block",
+    "stonefam_polished_block",
+    "stonefam_bricks_wall",
     "wood_oak_planks",
     "wood_oak_log",
+    "wood_oak_slab",
+    "shelf_oak",
+    "millstone",
+    "windmill_sail",
+    "windmill_sail_white",
+    "windmill_bearing",
+    "lantern_gold",
     "wood_oak_fence",
     "wood_oak_slab",
     "wood_oak_door",
@@ -369,7 +469,7 @@ fn library_map() -> &'static HashMap<&'static str, Block> {
     })
 }
 
-fn lib_block(id: &'static str) -> Block {
+pub(crate) fn lib_block(id: &'static str) -> Block {
     match id {
         // Existing natural blocks are real library ids; give them the natural
         // block kind and color the terrain uses.
@@ -381,21 +481,21 @@ fn lib_block(id: &'static str) -> Block {
     }
 }
 
-fn door_block(ori: u8) -> Block {
+pub(crate) fn door_block(ori: u8) -> Block {
     Block::air(SpriteKind::Door)
         .with_ori(ori)
         .unwrap_or_else(|| Block::air(SpriteKind::Door))
 }
 
-fn wide_door_block(ori: u8) -> Block {
+pub(crate) fn wide_door_block(ori: u8) -> Block {
     Block::air(SpriteKind::DoorWide)
         .with_ori(ori)
         .unwrap_or_else(|| Block::air(SpriteKind::DoorWide))
 }
 
-fn window_block() -> Block { Block::air(SpriteKind::Window1) }
+pub(crate) fn window_block() -> Block { Block::air(SpriteKind::Window1) }
 
-fn chest_loot() -> Option<&'static str> { Some("common.loot_tables.sprite.chest") }
+pub(crate) fn chest_loot() -> Option<&'static str> { Some("common.loot_tables.sprite.chest") }
 fn ruin_loot() -> Option<&'static str> { Some("common.loot_tables.spot.jungle_ruin") }
 fn bandit_loot() -> Option<&'static str> { Some("common.loot_tables.spot.pirate_hideout") }
 fn food_loot() -> Option<&'static str> { Some("common.loot_tables.food.prepared") }
@@ -631,14 +731,35 @@ pub fn plan_overworld_places(
                 // For docks, keep the pier direction clear of another place.
                 let base_z = base_z_for(land, center);
                 let name = place_name(seed, kind, index, &mut used_names);
+                let layout = (index % 3) as u8;
+                let place_key = format!("{}-{}", kind.id(), name.to_lowercase());
+                let realm = RealmStyle::from_seed(seed ^ id_seed(&name));
+                let theme = BuildingTheme::Overworld;
+                let buildings = SettlementKind::from_label(kind.id())
+                    .map(|settlement| {
+                        plan_settlement(
+                            settlement,
+                            center,
+                            radius,
+                            base_z,
+                            layout,
+                            seed,
+                            &name,
+                            &place_key,
+                            theme,
+                            realm,
+                        )
+                    })
+                    .unwrap_or_default();
                 plan.places.push(Place {
                     kind,
                     center,
                     radius,
                     base_z,
-                    layout: (index % 3) as u8,
+                    layout,
                     facing,
                     name,
+                    buildings,
                 });
                 placed = true;
                 break;
@@ -1188,161 +1309,37 @@ impl<'a, 'b> Builder<'a, 'b> {
         }
     }
 
-    fn village_spec(&self, layout: u8, variant: u8) -> HouseSpec {
-        match layout % 3 {
-            0 => HouseSpec {
-                wall: if variant % 2 == 0 { "stonefam_cobble_block" } else { "stonefam_mossy_block" },
-                trim: "wood_oak_log",
-                floor: "wood_oak_planks",
-                roof: "roof_ridge_tile",
-                ridge: "roof_ridge_dark",
-                door_lib: "wood_oak_door",
-                frame: "window_frame_oak",
-                furnace: "bookshelf_oak",
-                wall_h: 4,
-            },
-            1 => HouseSpec {
-                wall: if variant % 2 == 0 { "stonefam_sandstone_block" } else { "stonefam_mossy_block" },
-                trim: "wood_oak_log",
-                floor: "wood_oak_planks",
-                roof: "roof_ridge_dark",
-                ridge: "roof_ridge_tile",
-                door_lib: "wood_pine_door",
-                frame: "window_frame_dark",
-                furnace: "table_oak",
-                wall_h: 4,
-            },
-            _ => HouseSpec {
-                wall: "wood_oak_planks",
-                trim: "wood_oak_log",
-                floor: "wood_oak_planks",
-                roof: "roof_ridge_slate",
-                ridge: "roof_ridge_tile",
-                door_lib: "planks_oak_door",
-                frame: "window_frame_oak",
-                furnace: "bookshelf_oak",
-                wall_h: 4,
-            },
+    fn render_place_buildings(&mut self, place: &Place) {
+        let markers = place.buildings.clone();
+        for marker in &markers {
+            if !self.marker_near_chunk(marker) {
+                continue;
+            }
+            let theme = marker.theme;
+            render_building(self, marker, theme);
         }
     }
 
-    fn village_slots(layout: u8) -> &'static [(i32, i32)] {
-        match layout % 3 {
-            0 => &[
-                (-24, -16), (-11, -23), (5, -24), (20, -21), (24, -7),
-                (24, 10), (12, 23), (-4, 24), (-20, 21), (-25, 6),
-            ],
-            1 => &[
-                (-24, -16), (-11, -23), (6, -24), (21, -20), (24, -4),
-                (22, 12), (12, 22), (4, 23), (-20, 20), (-25, 6),
-            ],
-            _ => &[
-                (-25, -17), (-11, -21), (5, -21), (21, -18), (25, -10),
-                (25, 10), (20, 20), (5, 22), (-11, 21), (-25, 16),
-            ],
-        }
+    fn marker_near_chunk(&self, marker: &BuildingMarker) -> bool {
+        let (min, max) = marker.bounds();
+        let chunk_max = self.chunk_wpos2d + self.chunk_size;
+        let pad = 3;
+        min.x - pad <= chunk_max.x
+            && max.x + pad >= self.chunk_wpos2d.x
+            && min.y - pad <= chunk_max.y
+            && max.y + pad >= self.chunk_wpos2d.y
     }
 
     fn build_village(&mut self, place: &Place) {
-        let layout = self.layout % 3;
-        self.fill_ground(28, 28, "stonefam_mossy_block", "stonefam_mossy_block");
         let c = self.center;
-        // Paths for this layout.
-        match layout {
-            0 => {
-                self.path_line_x(0, 1, -30, 30, "path");
-                self.path_line_y(0, 1, -30, 30, "path");
-            },
-            1 => {
-                self.path_line_x(0, 1, -30, 30, "path");
-                self.path_line_y(0, 1, 1, 30, "path");
-            },
-            _ => {
-                self.path_line_x(-6, 1, -30, 30, "path");
-                self.path_line_x(6, 1, -30, 30, "path");
-                self.path_line_y(0, 1, -7, 7, "path");
-            },
-        }
-        // Well, farm plot, storage and lamp posts.
-        let (well, farm, storage) = match layout {
-            0 => ((5, 4), (-10, -10), (10, -10)),
-            1 => ((-5, 4), (11, -9), (-11, -9)),
-            _ => ((5, 0), (-11, 0), (12, 0)),
-        };
-        self.well(c.x + well.0, c.y + well.1);
-        self.farm_plot(c.x + farm.0, c.y + farm.1, 7, 6);
-        let storage_spec = HouseSpec {
-            wall: "wood_oak_planks",
-            trim: "wood_oak_log",
-            floor: "wood_oak_planks",
-            roof: "roof_ridge_dark",
-            ridge: "roof_ridge_tile",
-            door_lib: "wood_oak_door",
-            frame: "window_frame_oak",
-            furnace: "bookshelf_oak",
-            wall_h: 4,
-        };
-        let store_cy = c.y + storage.1;
-        self.house(
-            c.x + storage.0,
-            store_cy,
-            6,
-            5,
-            storage_spec,
-            store_cy <= c.y,
-            chest_loot(),
-            2,
-            true,
-            2,
-        );
-        self.set(Vec3::new(c.x + storage.0 + 3, c.y + storage.1 + 2, self.base_z), "crate_oak");
-        self.set(Vec3::new(c.x + storage.0 - 3, c.y + storage.1 + 2, self.base_z), "barrel_oak");
-        self.lamp_post(c.x + well.0 + 3, c.y + well.1);
-        self.lamp_post(c.x - 2, c.y + 2);
-        if layout == 2 {
-            self.lamp_post(c.x + 2, c.y - 2);
-        }
-        self.sign(
-            Vec3::new(c.x + well.0, c.y + well.1 + 3, self.base_z),
-            format!("{} - Village", self.name),
-        );
-        let count = 5 + (mix(self.seed, layout as u32 * 7 + 1) % 6) as usize;
-        let slots = Self::village_slots(layout);
-        for i in 0..count.min(slots.len()) {
-            let (dx, dy) = slots[i];
-            let cy = c.y + dy;
-            let variant = (self.next_rand() & 0xff) as u8;
-            let spec = self.village_spec(layout, variant);
-            let (w, d) = if i % 3 == 0 { (8, 6) } else if i % 3 == 1 { (7, 6) } else { (7, 7) };
-            self.house(
-                c.x + dx,
-                cy,
-                w,
-                d,
-                spec,
-                cy <= c.y,
-                chest_loot(),
-                if i % 3 == 0 { 1 } else { 0 },
-                true,
-                variant,
-            );
-            if i % 2 == 0 {
-                let side = if i % 4 == 0 { 1 } else { -1 };
-                self.set(Vec3::new(c.x + dx + side * (w / 2 + 1), cy, self.base_z), "barrel_oak");
-            }
-        }
-        let _ = place;
-    }
-
-    fn town_slots() -> &'static [(i32, i32)] {
-        &[
-            (-40, -40), (-27, -40), (-14, -40), (14, -40), (27, -40), (40, -40),
-            (-40, -27), (-14, -27), (14, -27), (40, -27),
-            (-40, -14), (-27, -14), (-14, -14), (14, -14), (27, -14), (40, -14),
-            (-40, 14), (-27, 14), (-14, 14), (14, 14), (27, 14), (40, 14),
-            (-40, 27), (-14, 27), (14, 27), (40, 27),
-            (-40, 40), (-27, 40), (-14, 40), (14, 40), (27, 40), (40, 40),
-        ]
+        self.fill_ground(28, 28, "stonefam_mossy_block", "stonefam_mossy_block");
+        self.path_line_x(0, 1, -28, 28, "path");
+        self.path_line_y(0, 1, -28, 28, "path");
+        self.farm_plot(c.x - 20, c.y + 20, 7, 6);
+        self.lamp_post(c.x - 4, c.y + 4);
+        self.lamp_post(c.x + 4, c.y - 4);
+        self.sign(Vec3::new(c.x + 3, c.y, self.base_z), format!("{} - Village", self.name));
+        self.render_place_buildings(place);
     }
 
     fn build_town(&mut self, place: &Place) {
@@ -1350,187 +1347,12 @@ impl<'a, 'b> Builder<'a, 'b> {
         self.fill_ground(66, 66, "stonefam_cobble_block", "stonefam_cobble_block");
         self.path_line_x(0, 2, -64, 64, "path");
         self.path_line_y(0, 2, -64, 64, "path");
-        self.floor_rect(c.x - 9, c.x + 9, c.y - 9, c.y + 9, "stonefam_polished_block");
-        // Market stalls and a town sign on the square.
-        let stall_banners = ["banner_red", "banner_blue", "banner_green", "banner_yellow"];
-        for (i, (dx, dy)) in [(-6, -6), (6, -6), (-6, 6), (6, 6)].iter().enumerate() {
-            self.stall(
-                c.x + dx,
-                c.y + dy,
-                stall_banners[i % stall_banners.len()],
-                chest_loot(),
-                i as u8,
-            );
-        }
-        for (dx, dy) in [(-10, -10), (10, -10), (-10, 10), (10, 10)] {
+        self.floor_rect(c.x - 10, c.x + 10, c.y - 10, c.y + 10, "stonefam_polished_block");
+        for (dx, dy) in [(-11, -11), (11, -11), (-11, 11), (11, 11)] {
             self.lamp_post(c.x + dx, c.y + dy);
         }
         self.sign(Vec3::new(c.x, c.y - 8, self.base_z), format!("{} - Town", self.name));
-        let brick = HouseSpec {
-            wall: "stonefam_bricks_block",
-            trim: "wood_oak_log",
-            floor: "stonefam_polished_block",
-            roof: "roof_ridge_tile",
-            ridge: "roof_ridge_dark",
-            door_lib: "wood_oak_door",
-            frame: "window_frame_oak",
-            furnace: "bookshelf_oak",
-            wall_h: 5,
-        };
-        // Town hall north-west of the square.
-        self.house(c.x - 27, c.y - 27, 14, 10, brick, true, chest_loot(), 2, true, 1);
-        self.set(Vec3::new(c.x - 30, c.y - 23, self.base_z + 3), "banner_blue");
-        self.set(Vec3::new(c.x - 24, c.y - 23, self.base_z + 3), "banner_blue");
-        // Workshop north-east: library smithing blocks, real forge and anvil.
-        let workshop = HouseSpec {
-            wall: "stonefam_granite_block",
-            trim: "wood_oak_log",
-            floor: "stonefam_cobble_block",
-            roof: "roof_ridge_slate",
-            ridge: "roof_ridge_tile",
-            door_lib: "wood_pine_door",
-            frame: "window_frame_dark",
-            furnace: "smithing_smithing_table",
-            wall_h: 5,
-        };
-        self.house(c.x + 27, c.y - 27, 12, 9, workshop, true, None, 0, false, 0);
-        self.workshop_inside(c.x + 27, c.y - 27, 12, 9);
-        self.set(Vec3::new(c.x + 24, c.y - 31, self.base_z + 4), "banner_red");
-        // Bakery south-west.
-        let bakery = HouseSpec {
-            wall: "stonefam_sandstone_block",
-            trim: "wood_oak_log",
-            floor: "stonefam_cobble_block",
-            roof: "roof_ridge_tile",
-            ridge: "roof_ridge_dark",
-            door_lib: "wood_birch_door",
-            frame: "window_frame_oak",
-            furnace: "oven_stone",
-            wall_h: 4,
-        };
-        self.house(c.x - 27, c.y + 27, 10, 8, bakery, false, None, 0, false, 2);
-        self.bakery_inside(c.x - 27, c.y + 27, 10, 8);
-        self.set(Vec3::new(c.x - 30, c.y + 31, self.base_z + 3), "sign_oak");
-        // Tavern south-east.
-        let tavern = HouseSpec {
-            wall: "wood_oak_planks",
-            trim: "wood_oak_log",
-            floor: "wood_oak_planks",
-            roof: "roof_ridge_dark",
-            ridge: "roof_ridge_tile",
-            door_lib: "planks_oak_door",
-            frame: "window_frame_oak",
-            furnace: "table_oak",
-            wall_h: 5,
-        };
-        self.house(c.x + 27, c.y + 27, 12, 9, tavern, false, None, 0, false, 3);
-        self.tavern_inside(c.x + 27, c.y + 27, 12, 9);
-        self.set(Vec3::new(c.x + 27, c.y + 36, self.base_z + 3), "banner_red");
-        // Generic homes and shops to reach 15 to 29 town buildings.
-        let special_rects = [
-            (Vec2::new(c.x - 27, c.y - 27), 7, 5),
-            (Vec2::new(c.x + 27, c.y - 27), 6, 5),
-            (Vec2::new(c.x - 27, c.y + 27), 5, 4),
-            (Vec2::new(c.x + 27, c.y + 27), 6, 5),
-        ];
-        let mut slots: Vec<(i32, i32)> = Self::town_slots()
-            .iter()
-            .copied()
-            .filter(|(dx, dy)| {
-                let p = Vec2::new(c.x + dx, c.y + dy);
-                if p.x.abs() - c.x.abs() < 12 && p.y.abs() - c.y.abs() < 12 {
-                    // Central square area, handled by stalls.
-                    if (p - c).map(|e| e.abs()).reduce_max() <= 11 {
-                        return false;
-                    }
-                }
-                !special_rects
-                    .iter()
-                    .any(|(sp, hw, hd)| (p.x - sp.x).abs() <= hw + 4 && (p.y - sp.y).abs() <= hd + 4)
-                    && (p.x - c.x).abs() > 9
-                    && (p.y - c.y).abs() > 9
-                    && !places_rect_overlap(p, 5, 4, c, 10, 10)
-            })
-            .collect();
-        slots.sort_by_key(|(dx, dy)| mix(self.seed, (*dx as u32) << 16 ^ (*dy as u32)));
-        let target = 15 + (mix(self.seed, 77) % 15) as usize;
-        let generic_needed = target.saturating_sub(4);
-        let wall_choices = [
-            "stonefam_cobble_block",
-            "stonefam_bricks_block",
-            "stonefam_sandstone_block",
-            "wood_oak_planks",
-            "stonefam_granite_block",
-            "stonefam_limestone_block",
-        ];
-        let roof_choices = [
-            "roof_ridge_tile",
-            "roof_ridge_slate",
-            "roof_ridge_dark",
-            "roof_ridge_copper",
-        ];
-        for (i, (dx, dy)) in slots.into_iter().take(generic_needed).enumerate() {
-            let cx = c.x + dx;
-            let cy = c.y + dy;
-            let variant = (self.next_rand() & 0xff) as u8;
-            let spec = HouseSpec {
-                wall: wall_choices[(i + self.seed as usize) % wall_choices.len()],
-                trim: "wood_oak_log",
-                floor: if i % 2 == 0 { "wood_oak_planks" } else { "stonefam_cobble_block" },
-                roof: roof_choices[(i + variant as usize) % roof_choices.len()],
-                ridge: "roof_ridge_tile",
-                door_lib: if i % 2 == 0 { "wood_oak_door" } else { "wood_birch_door" },
-                frame: if i % 2 == 0 { "window_frame_oak" } else { "window_frame_dark" },
-                furnace: if i % 3 == 0 { "bookshelf_oak" } else { "table_oak" },
-                wall_h: 4,
-            };
-            let w = if i % 3 == 0 { 9 } else { 8 };
-            let d = 6;
-            let is_shop = i % 3 == 0;
-            self.house(
-                cx,
-                cy,
-                w,
-                d,
-                spec,
-                cy <= c.y,
-                if is_shop { Some("common.loot_tables.sprite.chest") } else { chest_loot() },
-                if is_shop { 1 } else if i % 2 == 0 { 1 } else { 0 },
-                true,
-                variant,
-            );
-            if is_shop {
-                self.sign(
-                    Vec3::new(cx + w / 2 + 1, cy, self.base_z),
-                    "Shop".to_string(),
-                );
-                self.set(Vec3::new(cx, cy + d / 2 + 1, self.base_z), "shutter_oak");
-            }
-        }
-        let _ = place;
-    }
-
-    fn special_city_rects(c: Vec2<i32>) -> [(Vec2<i32>, i32, i32); 2] {
-        [
-            (Vec2::new(c.x - 46, c.y - 46), 10, 8),
-            (Vec2::new(c.x + 46, c.y - 46), 10, 8),
-        ]
-    }
-
-    fn city_slots() -> &'static [(i32, i32)] {
-        &[
-            (-72, -72), (-59, -72), (-46, -72), (-33, -72), (-20, -72),
-            (20, -72), (33, -72), (46, -72), (59, -72), (72, -72),
-            (-72, -59), (-59, -59), (-33, -59), (-20, -59), (20, -59), (33, -59), (59, -59), (72, -59),
-            (-72, -46), (-59, -46), (-33, -46), (-20, -46), (20, -46), (33, -46), (59, -46), (72, -46),
-            (-72, -33), (-59, -33), (-46, -33), (-33, -33), (-20, -33), (20, -33), (33, -33), (46, -33), (59, -33), (72, -33),
-            (-72, -20), (-59, -20), (-46, -20), (-33, -20), (-20, -20), (20, -20), (33, -20), (46, -20), (59, -20), (72, -20),
-            (-72, 20), (-59, 20), (-46, 20), (-33, 20), (-20, 20), (20, 20), (33, 20), (46, 20), (59, 20), (72, 20),
-            (-72, 33), (-59, 33), (-46, 33), (-33, 33), (-20, 33), (20, 33), (33, 33), (46, 33), (59, 33), (72, 33),
-            (-72, 46), (-59, 46), (-33, 46), (-20, 46), (20, 46), (33, 46), (59, 46), (72, 46),
-            (-72, 59), (-59, 59), (-33, 59), (-20, 59), (20, 59), (33, 59), (59, 59), (72, 59),
-            (-72, 72), (-59, 72), (-46, 72), (-33, 72), (-20, 72), (20, 72), (33, 72), (46, 72), (59, 72), (72, 72),
-        ]
+        self.render_place_buildings(place);
     }
 
     fn build_city(&mut self, place: &Place, capital: bool) {
@@ -1538,6 +1360,7 @@ impl<'a, 'b> Builder<'a, 'b> {
         let wall_half = if capital { 96 } else { 88 };
         let pad_r = if capital { 102 } else { 92 };
         let wall_h = if capital { 6 } else { 5 };
+        let market_half = if capital { 20 } else { 15 };
         let floor_id = "stonefam_cobble_block";
         self.pad_radius(pad_r, "stonefam_cobble_block", floor_id);
         // Main streets cross the city and pass through the south gate.
@@ -1548,7 +1371,6 @@ impl<'a, 'b> Builder<'a, 'b> {
             for t in 0..2 {
                 let north_south = wall_half - t;
                 for z in self.base_z..(self.base_z + wall_h) {
-                    // Gate opening at the south wall.
                     let in_gate = i >= -5 && i <= 5;
                     if !(in_gate && north_south == wall_half - t) {
                         self.set(Vec3::new(c.x + i, c.y + north_south, z), "stonefam_granite_block");
@@ -1557,7 +1379,6 @@ impl<'a, 'b> Builder<'a, 'b> {
                     self.set(Vec3::new(c.x + north_south, c.y + i, z), "stonefam_granite_block");
                     self.set(Vec3::new(c.x - north_south, c.y + i, z), "stonefam_granite_block");
                 }
-                // Crenellations.
                 if (i & 1) == 0 && !(i >= -5 && i <= 5) {
                     let top = self.base_z + wall_h;
                     self.set(Vec3::new(c.x + i, c.y + north_south, top), "stonefam_bricks_wall");
@@ -1594,34 +1415,14 @@ impl<'a, 'b> Builder<'a, 'b> {
         }
         self.set(Vec3::new(c.x - 7, c.y + wall_half + 2, self.base_z + wall_h + 2), "lantern_iron");
         self.set(Vec3::new(c.x + 7, c.y + wall_half + 2, self.base_z + wall_h + 2), "lantern_iron");
-        // Market square.
-        let market_half = if capital { 20 } else { 15 };
+        // Market square and district signs.
         self.floor_rect(c.x - market_half, c.x + market_half, c.y - market_half, c.y + market_half, "stonefam_polished_block");
-        let banners = if capital {
-            ["banner_purple", "banner_white", "banner_yellow", "banner_red"]
-        } else {
-            ["banner_red", "banner_blue", "banner_green", "banner_yellow"]
-        };
-        let stall_count = if capital { 8 } else { 6 };
-        let stall_positions: &[(i32, i32)] = if capital {
-            &[
-                (-12, -12), (12, -12), (-12, 12), (12, 12), (0, -14), (0, 14), (-14, 0), (14, 0),
-            ]
-        } else {
-            &[
-                (-8, -8), (8, -8), (-8, 8), (8, 8), (0, -10), (0, 10),
-            ]
-        };
-        for (i, (dx, dy)) in stall_positions.iter().take(stall_count).enumerate() {
-            self.stall(
-                c.x + dx,
-                c.y + dy,
-                banners[i % banners.len()],
-                if capital && i == 0 { market_loot() } else { chest_loot() },
-                i as u8,
-            );
-        }
-        for (dx, dy) in [(-market_half + 2, -market_half + 2), (market_half - 2, -market_half + 2), (-market_half + 2, market_half - 2), (market_half - 2, market_half - 2)] {
+        for (dx, dy) in [
+            (-market_half + 2, -market_half + 2),
+            (market_half - 2, -market_half + 2),
+            (-market_half + 2, market_half - 2),
+            (market_half - 2, market_half - 2),
+        ] {
             self.lamp_post(c.x + dx, c.y + dy);
         }
         self.sign(
@@ -1632,7 +1433,6 @@ impl<'a, 'b> Builder<'a, 'b> {
                 format!("{} - City Market", self.name)
             },
         );
-        // District signs.
         let districts = if capital {
             ["Crown Ward", "Palace Quarter", "Merchant Ward", "Old Town"]
         } else {
@@ -1645,152 +1445,7 @@ impl<'a, 'b> Builder<'a, 'b> {
                 format!("{} - {}", self.name, districts[i]),
             );
         }
-        // Special buildings.
-        let temple = HouseSpec {
-            wall: "stonefam_marble_block",
-            trim: "stonefam_limestone_block",
-            floor: "stonefam_marble_block",
-            roof: "roof_ridge_slate",
-            ridge: "roof_ridge_tile",
-            door_lib: "stone_bricks_door",
-            frame: "window_frame_oak",
-            furnace: "bookshelf_oak",
-            wall_h: if capital { 8 } else { 6 },
-        };
-        let temple_pos = Vec2::new(c.x - 46, c.y - 46);
-        if capital {
-            // The palace takes the north-west quarter.
-            self.house(temple_pos.x, temple_pos.y, 26, 18, temple, true, horde_loot(), 2, true, 1);
-            for (dx, dz) in [(-9, 4), (-6, 4), (6, 4), (9, 4), (-9, 5), (9, 5)] {
-                self.set(Vec3::new(temple_pos.x + dx, temple_pos.y + 9, self.base_z + dz), "banner_purple");
-            }
-            self.sprite(
-                Vec3::new(temple_pos.x - 4, temple_pos.y + 10, self.base_z),
-                SpriteKind::Anvil,
-                None,
-            );
-            self.lamp_post(temple_pos.x - 13, temple_pos.y + 10);
-            self.lamp_post(temple_pos.x + 13, temple_pos.y + 10);
-            self.sign(
-                Vec3::new(temple_pos.x, temple_pos.y + 11, self.base_z),
-                format!("{} - Palace", self.name),
-            );
-        } else {
-            // Temple.
-            self.house(temple_pos.x, temple_pos.y, 18, 14, temple, true, chest_loot(), 2, true, 1);
-            self.set(Vec3::new(temple_pos.x, temple_pos.y - 3, self.base_z + 4), "banner_blue");
-            self.set(Vec3::new(temple_pos.x - 5, temple_pos.y + 7, self.base_z + 3), "banner_white");
-            self.set(Vec3::new(temple_pos.x + 5, temple_pos.y + 7, self.base_z + 3), "banner_white");
-            self.lamp_post(temple_pos.x - 9, temple_pos.y + 8);
-            self.lamp_post(temple_pos.x + 9, temple_pos.y + 8);
-            self.sign(
-                Vec3::new(temple_pos.x, temple_pos.y + 9, self.base_z),
-                format!("{} - Temple", self.name),
-            );
-        }
-        // Barracks.
-        let barracks = HouseSpec {
-            wall: "stonefam_cobble_block",
-            trim: "wood_oak_log",
-            floor: "stonefam_cobble_block",
-            roof: "roof_ridge_dark",
-            ridge: "roof_ridge_tile",
-            door_lib: "metal_iron_door",
-            frame: "window_frame_dark",
-            furnace: "table_oak",
-            wall_h: if capital { 6 } else { 5 },
-        };
-        let barracks_pos = Vec2::new(c.x + 46, c.y - 46);
-        self.house(barracks_pos.x, barracks_pos.y, 18, 14, barracks, true, chest_loot(), 2, true, 2);
-        self.workshop_inside(barracks_pos.x, barracks_pos.y, 18, 14);
-        self.set(Vec3::new(barracks_pos.x, barracks_pos.y + 7, self.base_z + 3), "banner_red");
-        self.lamp_post(barracks_pos.x - 9, barracks_pos.y + 8);
-        self.lamp_post(barracks_pos.x + 9, barracks_pos.y + 8);
-        self.sign(
-            Vec3::new(barracks_pos.x, barracks_pos.y + 9, self.base_z),
-            format!("{} - Barracks", self.name),
-        );
-        // Generic homes and shops.
-        let special_rects = Self::special_city_rects(c);
-        let mut slots: Vec<(i32, i32)> = Self::city_slots()
-            .iter()
-            .copied()
-            .filter(|(dx, dy)| {
-                let p = Vec2::new(c.x + dx, c.y + dy);
-                let hw = 5;
-                let hd = 4;
-                (p.x - c.x).abs() > market_half + hw
-                    && (p.y - c.y).abs() > market_half + hd
-                    && !special_rects
-                        .iter()
-                        .any(|(sp, sw, sd)| (p.x - sp.x).abs() <= sw + hw + 2 && (p.y - sp.y).abs() <= sd + hd + 2)
-                    && (p.x - c.x).abs() > 3
-                    && (p.y - c.y).abs() > 3
-            })
-            .collect();
-        slots.sort_by_key(|(dx, dy)| mix(self.seed, (*dx as u32) << 16 ^ (*dy as u32)));
-        let generic_needed = if capital {
-            24
-        } else {
-            40 + (mix(self.seed, 131) % 6) as usize
-        };
-        let wall_choices = [
-            "stonefam_cobble_block",
-            "stonefam_bricks_block",
-            "stonefam_sandstone_block",
-            "stonefam_granite_block",
-            "stonefam_limestone_block",
-            "wood_oak_planks",
-            "wood_pine_planks",
-        ];
-        let roof_choices = [
-            "roof_ridge_tile",
-            "roof_ridge_slate",
-            "roof_ridge_dark",
-            "roof_ridge_copper",
-        ];
-        for (i, (dx, dy)) in slots.into_iter().take(generic_needed).enumerate() {
-            let cx = c.x + dx;
-            let cy = c.y + dy;
-            let variant = (self.next_rand() & 0xff) as u8;
-            let is_shop = i % 4 == 0 || (capital && i % 5 == 0);
-            let spec = HouseSpec {
-                wall: wall_choices[(i + variant as usize) % wall_choices.len()],
-                trim: "wood_oak_log",
-                floor: if i % 2 == 0 { "wood_oak_planks" } else { "stonefam_cobble_block" },
-                roof: roof_choices[(i + self.seed as usize) % roof_choices.len()],
-                ridge: "roof_ridge_tile",
-                door_lib: if i % 3 == 0 { "wood_pine_door" } else { "wood_oak_door" },
-                frame: if i % 2 == 0 { "window_frame_oak" } else { "window_frame_dark" },
-                furnace: if i % 3 == 0 { "bookshelf_oak" } else { "table_oak" },
-                wall_h: 4,
-            };
-            let w = if is_shop { 9 } else if i % 2 == 0 { 8 } else { 9 };
-            let d = 6;
-            self.house(
-                cx,
-                cy,
-                w,
-                d,
-                spec,
-                cy <= c.y,
-                if is_shop { chest_loot() } else if i % 2 == 0 { chest_loot() } else { None },
-                if is_shop { 1 } else if i % 3 == 0 { 1 } else { 0 },
-                true,
-                variant,
-            );
-            if is_shop {
-                self.sign(Vec3::new(cx + w / 2 + 1, cy, self.base_z), "Shop".to_string());
-                self.set(Vec3::new(cx, cy + d / 2 + 1, self.base_z), if i % 2 == 0 { "shutter_blue" } else { "shutter_red" });
-            }
-        }
-        if capital {
-            // Extra market chests make the capital market the best.
-            for (i, (dx, dy)) in [(-15, 15), (15, 15), (15, -15)].iter().enumerate() {
-                self.chest(Vec3::new(c.x + dx, c.y + dy, self.base_z), if i == 0 { market_loot() } else { chest_loot() });
-            }
-        }
-        let _ = place;
+        self.render_place_buildings(place);
     }
 
     fn build_farmstead(&mut self, place: &Place) {
@@ -2263,6 +1918,44 @@ impl<'a, 'b> Builder<'a, 'b> {
         self.lamp_post(back.x + 5, back.y);
         self.sign(Vec3::new(c.x - dir.x * 2, c.y - dir.y * 2, self.base_z), format!("{} - Dock", self.name));
         let _ = place;
+    }
+}
+
+impl<'a, 'b> BuildingWriter for Builder<'a, 'b> {
+    fn set_id(&mut self, pos: Vec3<i32>, id: &'static str) {
+        if self.in_chunk(pos) {
+            self.canvas.set(pos, lib_block(id));
+        }
+    }
+
+    fn set_block(&mut self, pos: Vec3<i32>, block: Block) {
+        if self.in_chunk(pos) {
+            self.canvas.set(pos, block);
+        }
+    }
+
+    fn chest(&mut self, pos: Vec3<i32>, loot: Option<&str>) {
+        if self.in_chunk(pos) {
+            let cfg = loot.map(|table| SpriteCfg {
+                loot_table: Some(table.to_owned()),
+                ..Default::default()
+            });
+            self.canvas.set(pos, Block::air(SpriteKind::Chest));
+            if let Some(cfg) = cfg {
+                self.canvas.set_sprite_cfg(pos, cfg);
+            }
+        }
+    }
+
+    fn sign(&mut self, pos: Vec3<i32>, text: String) {
+        if self.in_chunk(pos) {
+            let cfg = SpriteCfg {
+                content: Some(Content::Plain(text)),
+                ..Default::default()
+            };
+            self.canvas.set(pos, Block::air(SpriteKind::Sign));
+            self.canvas.set_sprite_cfg(pos, cfg);
+        }
     }
 }
 

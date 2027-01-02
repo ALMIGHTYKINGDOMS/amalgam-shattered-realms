@@ -1,4 +1,5 @@
 pub mod boss;
+pub mod buildings;
 pub mod cave;
 pub mod delve;
 pub mod dungeons;

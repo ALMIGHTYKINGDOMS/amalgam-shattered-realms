@@ -1380,7 +1380,11 @@ impl ServerEvent for MineBlockEvent {
             Write<'a, PlayerEditGuard>,
             WriteExpect<'a, KingdomManager>,
         ),
-        (TerrainStoreData<'a>, ReadExpect<'a, CachedSpatialGrid>),
+        (
+            TerrainStoreData<'a>,
+            ReadExpect<'a, CachedSpatialGrid>,
+            ReadExpect<'a, std::sync::Arc<world::World>>,
+        ),
         (
             ReadStorage<'a, comp::Player>,
             ReadStorage<'a, comp::Presence>,
@@ -1412,7 +1416,7 @@ impl ServerEvent for MineBlockEvent {
             mut skill_sets,
             uids,
             (settings, build_areas, mut edit_guard, mut kingdoms),
-            (mut terrain_persistence, spatial_grid),
+            (mut terrain_persistence, spatial_grid, world),
             (players, presences, can_builds, positions, bodies, scales, clients),
             (mut inventories, mut inventory_update_buffers),
         ): Self::SystemData<'_>,
@@ -1452,6 +1456,32 @@ impl ServerEvent for MineBlockEvent {
                 let Some(character_id) = character_id else {
                     continue;
                 };
+                // Town, dungeon and kingdom structure blocks are protected; blocks
+                // the player placed themselves stay breakable.
+                #[cfg(feature = "persistent_world")]
+                let player_placed = terrain_persistence
+                    .as_ref()
+                    .is_some_and(|store| store.was_player_placed(ev.pos, block_before));
+                #[cfg(not(feature = "persistent_world"))]
+                let player_placed = false;
+                if terrain_editing::structure_mining_forbidden(
+                    &world,
+                    &kingdoms,
+                    block_before,
+                    ev.pos,
+                    player_placed,
+                ) {
+                    terrain_editing::notify_mining_refusal(
+                        client,
+                        character_id.0,
+                        ev.pos,
+                        alias,
+                        TerrainEditRejectReason::ProtectedRegion,
+                        &mut edit_guard,
+                        now,
+                    );
+                    continue;
+                }
                 if let Err(reason) = terrain_editing::check_edit_permission(
                     settings.gameplay.player_edit_policy,
                     can_builds.get(ev.entity),

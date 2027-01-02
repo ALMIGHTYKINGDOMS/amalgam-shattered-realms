@@ -725,6 +725,17 @@ impl TerrainPersistence {
             })
     }
 
+    /// True when the latest recorded terrain edit at `pos` placed `current`
+    /// (a player-placed block, which stays breakable).
+    pub fn was_player_placed(&self, pos: Vec3<i32>, current: Block) -> bool {
+        self.records
+            .iter()
+            .rev()
+            .flat_map(|record| record.blocks.iter().rev())
+            .find(|mutation| mutation.pos == pos)
+            .is_some_and(|mutation| mutation.after == current && mutation.before != mutation.after)
+    }
+
     pub fn world_id(&self) -> common::uuid::Uuid { self.world_id }
 
     pub fn latest_sequence(&self) -> u64 { self.next_sequence.saturating_sub(1) }

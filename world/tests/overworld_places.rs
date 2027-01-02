@@ -133,6 +133,7 @@ fn place_markers_carry_name_kind_and_stay_visible() {
         layout: 0,
         facing: Vec2::zero(),
         name: name.to_string(),
+        buildings: Vec::new(),
     };
     let plan = PlacesPlan {
         seed: 7,
